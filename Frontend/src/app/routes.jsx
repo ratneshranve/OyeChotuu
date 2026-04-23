@@ -153,6 +153,9 @@ const AppRoutes = () => {
         }
       />
 
+      <Route path="/quick/cart" element={<Navigate to="/cart" replace />} />
+      <Route path="/quick/profile" element={<Navigate to="/food/user/profile" replace />} />
+
       {/* Quick storefront */}
       <Route
         path="/quick/*"

@@ -55,6 +55,7 @@ const normalizeCategory = (item = {}) => ({
   image: item.image?.url || item.image || '',
   status: item.status || (item.isActive ? 'active' : 'inactive'),
   type: item.type || 'header',
+  children: Array.isArray(item.children) ? item.children.map(normalizeCategory) : item.children,
 });
 
 const normalizeProduct = (item = {}) => ({
@@ -243,13 +244,14 @@ export const adminApi = {
   },
 
   getCategoryTree: async () => {
-    const response = await axiosInstance.get('/quick-commerce/admin/categories', { params: { tree: true, limit: 100 } });
+    const response = await axiosInstance.get('/quick-commerce/admin/categories', { params: { tree: true, limit: 500 } });
+    const items = response.data?.results || response.data?.result?.items || response.data?.result || [];
     return {
       ...response,
       data: {
         ...response.data,
         success: true,
-        results: (response.data?.results || []).map(normalizeCategory),
+        results: (Array.isArray(items) ? items : []).map(normalizeCategory),
       },
     };
   },
@@ -333,6 +335,9 @@ export const adminApi = {
     });
     return response;
   },
+  getPendingSellers: (params) => axiosInstance.get('/quick-commerce/admin/seller-requests', { 
+    params: { ...params, status: 'pending' } 
+  }),
   getSellerRequests: (params) => axiosInstance.get('/quick-commerce/admin/seller-requests', { params }),
   rejectSeller: (sellerId, data = {}) => axiosInstance.put(`/quick-commerce/admin/seller-requests/${sellerId}/reject`, data),
   getTickets: () => emptyResponse({ items: [], total: 0 }),

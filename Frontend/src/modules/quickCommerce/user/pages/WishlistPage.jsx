@@ -74,7 +74,7 @@ const WishlistPage = () => {
               Start saving your favorite items to see them here later.
             </p>
             <Link
-              to="/categories"
+              to="/quick"
               className="px-6 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors">
               Explore Products
             </Link>

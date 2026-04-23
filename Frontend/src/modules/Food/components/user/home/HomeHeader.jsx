@@ -435,12 +435,14 @@ export default function HomeHeader({
               </div>
             </div>
           ) : (
-            <button
-              type="button"
-              className="rounded-[16px] h-[52px] w-[52px] flex items-center justify-center shadow-xl bg-white"
-            >
-              <Bookmark className="h-[22px] w-[22px]" style={{ color: theme.accent }} />
-            </button>
+            <Link to="/quick/wishlist">
+              <button
+                type="button"
+                className="rounded-[16px] h-[52px] w-[52px] flex items-center justify-center shadow-xl bg-white"
+              >
+                <Bookmark className="h-[22px] w-[22px]" style={{ color: theme.accent }} />
+              </button>
+            </Link>
           )}
         </div>
       </div>

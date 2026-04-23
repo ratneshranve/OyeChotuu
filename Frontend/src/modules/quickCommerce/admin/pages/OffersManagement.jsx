@@ -1,43 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
-import Modal from '@shared/components/ui/Modal';
-import { useToast } from '@shared/components/ui/Toast';
-import {
-    HiOutlinePlus,
-    HiOutlineTag,
-    HiOutlineSparkles,
-    HiOutlineClock,
-    HiOutlineTrash,
-    HiOutlinePencilSquare,
-    HiOutlineArrowUpCircle,
-    HiOutlineArrowDownCircle,
-} from 'react-icons/hi2';
+import { 
+    Plus, Sparkles, Tag, Timer, Trash2, Pencil, 
+    ArrowUp, ArrowDown, ChevronRight, Share2, 
+    Zap, Target, Palette, CheckCircle2, X, 
+    Smartphone, Box, ListTree, Activity, ShieldCheck,
+    Megaphone, RefreshCw, Loader2, ArrowRightCircle,
+    Percent, Gift, ShoppingBag, Clock
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { adminApi } from '../services/adminApi';
+import { toast } from 'sonner';
 
 const STYLE_OPTIONS = [
-    { id: 'blue', label: 'Blue', className: 'bg-blue-600' },
-    { id: 'green', label: 'Green', className: 'bg-[#0c831f]' },
-    { id: 'orange', label: 'Orange', className: 'bg-orange-500' },
+    { id: 'blue', label: 'Midnight Blue', className: 'bg-blue-600 shadow-blue-100', text: 'text-blue-600' },
+    { id: 'green', label: 'Eco Green', className: 'bg-[#0c831f] shadow-emerald-100', text: 'text-emerald-600' },
+    { id: 'orange', label: 'Flash Orange', className: 'bg-orange-500 shadow-orange-100', text: 'text-orange-600' },
 ];
 
 const ICON_OPTIONS = [
-    { id: 'sparkles', label: 'Sparkles', icon: HiOutlineSparkles },
-    { id: 'clock', label: 'Timer', icon: HiOutlineClock },
-    { id: 'tag', label: 'Tag', icon: HiOutlineTag },
+    { id: 'sparkles', label: 'Sparkles', icon: Sparkles },
+    { id: 'clock', label: 'Timer', icon: Timer },
+    { id: 'tag', label: 'Tag', icon: Tag },
 ];
 
 const OffersManagement = () => {
-    const { showToast } = useToast();
     const [offers, setOffers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
-
     const [categories, setCategories] = useState([]);
     const [products, setProducts] = useState([]);
-
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingOffer, setEditingOffer] = useState(null);
+    const [modalTab, setModalTab] = useState('identity'); // identity, style, associations
+
     const [formData, setFormData] = useState({
         title: '',
         description: '',
@@ -57,23 +51,12 @@ const OffersManagement = () => {
                 adminApi.getCategories(),
                 adminApi.getProducts({ limit: 100 }),
             ]);
-
             const catList = catRes.data.results || catRes.data.result || [];
             setCategories(Array.isArray(catList) ? catList.filter(c => c.type === 'category') : []);
-
             const rawResult = prodRes.data.result;
-            const prodList = Array.isArray(prodRes.data.results)
-                ? prodRes.data.results
-                : Array.isArray(rawResult?.items)
-                    ? rawResult.items
-                    : Array.isArray(rawResult)
-                        ? rawResult
-                        : [];
+            const prodList = Array.isArray(prodRes.data.results) ? prodRes.data.results : Array.isArray(rawResult?.items) ? rawResult.items : Array.isArray(rawResult) ? rawResult : [];
             setProducts(prodList);
-        } catch (e) {
-            console.error(e);
-            showToast('Failed to load products or categories', 'error');
-        }
+        } catch (e) { toast.error("Failed to hydrate catalog sources"); }
     };
 
     const loadOffers = async () => {
@@ -82,18 +65,13 @@ const OffersManagement = () => {
             const res = await adminApi.getOffers();
             const list = res.data.results || res.data.result || res.data;
             setOffers(Array.isArray(list) ? list : []);
-        } catch (e) {
-            console.error(e);
-            showToast('Failed to load offers', 'error');
-        } finally {
-            setIsLoading(false);
-        }
+        } catch (e) { toast.error("Failed to load offer matrix"); }
+        finally { setIsLoading(false); }
     };
 
     useEffect(() => {
         loadMasterData();
         loadOffers();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const resetForm = () => {
@@ -109,6 +87,7 @@ const OffersManagement = () => {
             categoryIds: [],
             productIds: [],
         });
+        setModalTab('identity');
     };
 
     const openCreateModal = () => {
@@ -131,15 +110,13 @@ const OffersManagement = () => {
             categoryIds: offer.categoryIds || [],
             productIds: offer.productIds || [],
         });
+        setModalTab('identity');
         setIsModalOpen(true);
     };
 
     const handleSave = async (e) => {
         e.preventDefault();
-        if (!formData.title.trim()) {
-            showToast('Please enter offer title', 'warning');
-            return;
-        }
+        if (!formData.title.trim()) return toast.warning("Offer title required");
 
         const payload = {
             ...formData,
@@ -152,30 +129,24 @@ const OffersManagement = () => {
                 const res = await adminApi.updateOffer(editingOffer._id, payload);
                 const updated = res.data.result || res.data.results || res.data;
                 setOffers(prev => prev.map(o => (o._id === editingOffer._id ? updated : o)));
-                showToast('Offer updated', 'success');
+                toast.success('Offer protocol reconfigured');
             } else {
                 const res = await adminApi.createOffer(payload);
                 const created = res.data.result || res.data.results || res.data;
                 setOffers(prev => [...prev, created]);
-                showToast('Offer created', 'success');
+                toast.success('New offer node established');
             }
             setIsModalOpen(false);
-        } catch (e) {
-            console.error(e);
-            showToast(e.response?.data?.message || 'Failed to save offer', 'error');
-        }
+        } catch (e) { toast.error("Protocol commitment failed"); }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this offer?')) return;
+        if (!window.confirm('Prune this offer node?')) return;
         try {
             await adminApi.deleteOffer(id);
             setOffers(prev => prev.filter(o => o._id !== id));
-            showToast('Offer deleted', 'success');
-        } catch (e) {
-            console.error(e);
-            showToast('Failed to delete offer', 'error');
-        }
+            toast.success('Offer node pruned');
+        } catch (e) { toast.error("Pruning protocol failed"); }
     };
 
     const handleReorder = async (direction, offer) => {
@@ -183,445 +154,331 @@ const OffersManagement = () => {
         if (index < 0) return;
         const newIndex = direction === 'up' ? index - 1 : index + 1;
         if (newIndex < 0 || newIndex >= offers.length) return;
-
         const copy = [...offers];
         const [removed] = copy.splice(index, 1);
         copy.splice(newIndex, 0, removed);
-
         const items = copy.map((o, idx) => ({ id: o._id, order: idx }));
-
         try {
             await adminApi.reorderOffers(items);
             setOffers(copy.map((o, idx) => ({ ...o, order: idx })));
-        } catch (e) {
-            console.error(e);
-            showToast('Failed to reorder offers', 'error');
-        }
+        } catch (e) { toast.error("Sequencing protocol failed"); }
     };
 
     const categoryMap = useMemo(() => {
         const map = {};
-        categories.forEach(c => {
-            map[c._id] = c;
-        });
+        categories.forEach(c => map[c._id] = c);
         return map;
     }, [categories]);
 
     const productMap = useMemo(() => {
         const map = {};
-        products.forEach(p => {
-            map[p._id] = p;
-        });
+        products.forEach(p => map[p._id] = p);
         return map;
     }, [products]);
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1 mb-6">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-3">
-                        Offers Manager
-                        <Badge variant="primary" className="text-[10px] font-black uppercase tracking-widest">
-                            Beta
-                        </Badge>
-                    </h1>
-                    <p className="ds-description mt-1">
-                        Create offer cards, attach products & categories, and control the order they appear.
-                    </p>
-                </div>
-                <button
-                    onClick={openCreateModal}
-                    className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-                >
-                    <HiOutlinePlus className="h-5 w-5" />
-                    NEW OFFER
-                </button>
-            </div>
-
-            <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
-                <div className="p-4 border-b border-slate-50 flex items-center justify-between">
-                    <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                        Active Offers ({offers.length})
-                    </h2>
-                    {isLoading && (
-                        <span className="text-[10px] font-bold text-slate-400">Loading...</span>
-                    )}
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Section */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                                <Gift className="w-6 h-6 text-white" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Offer Matrix</h1>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Dynamic Incentives & Engagement Node Orchestrator</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <button onClick={loadOffers} className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-slate-100">
+                                <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                            </button>
+                            <button onClick={openCreateModal} className="flex items-center gap-2 px-8 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all">
+                                <Plus className="w-4 h-4 text-orange-400" /> New Offer Node
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
-                <div className="divide-y divide-slate-50">
-                    {offers.map((offer, idx) => {
-                        const styleMeta = STYLE_OPTIONS.find(s => s.id === offer.style) || STYLE_OPTIONS[0];
-                        const iconMeta = ICON_OPTIONS.find(i => i.id === offer.icon) || ICON_OPTIONS[0];
-                        const IconComp = iconMeta.icon;
+                {/* Offer Nodes Grid */}
+                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-slate-50/50 border-b border-slate-100">
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Visual Asset</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Incentive Identity</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Target Matrix</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Status</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                                {isLoading ? (
+                                    <tr><td colSpan={5} className="py-24 text-center"><Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" /><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4">Syncing Incentive Ledger</p></td></tr>
+                                ) : offers.length === 0 ? (
+                                    <tr><td colSpan={5} className="py-24 text-center opacity-20"><Gift className="w-12 h-12 mx-auto mb-4" /><p className="text-[10px] font-black uppercase tracking-widest">No active incentive nodes</p></td></tr>
+                                ) : offers.map((offer, idx) => {
+                                    const styleMeta = STYLE_OPTIONS.find(s => s.id === offer.style) || STYLE_OPTIONS[0];
+                                    const iconMeta = ICON_OPTIONS.find(i => i.id === offer.icon) || ICON_OPTIONS[0];
+                                    const IconComp = iconMeta.icon;
+                                    return (
+                                        <tr key={offer._id} className="group hover:bg-slate-50/50 transition-colors">
+                                            <td className="px-8 py-6">
+                                                <div className={cn(
+                                                    "w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition-transform",
+                                                    styleMeta.className
+                                                )}>
+                                                    <IconComp className="w-7 h-7" />
+                                                </div>
+                                            </td>
+                                            <td className="px-8 py-6">
+                                                <div className="flex flex-col">
+                                                    <span className="text-sm font-black text-slate-900 tracking-tighter uppercase">{offer.title}</span>
+                                                    <div className="flex items-center gap-3 mt-1.5">
+                                                        <span className="text-[10px] font-mono font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">{offer.code || 'NO-CODE'}</span>
+                                                        <div className="h-3 w-px bg-slate-200" />
+                                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Order: #{idx + 1}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-8 py-6">
+                                                <div className="flex flex-col gap-1.5">
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {(offer.categoryIds || []).slice(0, 2).map(id => (
+                                                            <span key={id} className="px-2 py-0.5 bg-slate-100 rounded-md text-[8px] font-black text-slate-500 uppercase">{categoryMap[id]?.name}</span>
+                                                        ))}
+                                                        {(offer.categoryIds || []).length > 2 && <span className="text-[8px] font-black text-slate-400">+{offer.categoryIds.length - 2}</span>}
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <Box className="w-3 h-3 text-slate-300" />
+                                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">{(offer.productIds || []).length} Associated Products</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-8 py-6">
+                                                <div className="flex justify-center">
+                                                    <span className={cn(
+                                                        "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5",
+                                                        offer.status === 'active' ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-rose-50 text-rose-600 border border-rose-100"
+                                                    )}>
+                                                        <div className={cn("w-1 h-1 rounded-full", offer.status === 'active' ? "bg-emerald-500 animate-pulse" : "bg-rose-500")} />
+                                                        {offer.status}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="px-8 py-6 text-right">
+                                                <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="flex items-center gap-1 mr-2 px-2 py-1 bg-slate-50 rounded-xl">
+                                                        <button disabled={idx === 0} onClick={() => handleReorder("up", offer)} className="p-2 text-slate-400 hover:text-blue-600 disabled:opacity-30 transition-colors"><ArrowUp className="w-4 h-4" /></button>
+                                                        <button disabled={idx === offers.length - 1} onClick={() => handleReorder("down", offer)} className="p-2 text-slate-400 hover:text-blue-600 disabled:opacity-30 transition-colors"><ArrowDown className="w-4 h-4" /></button>
+                                                    </div>
+                                                    <button onClick={() => openEditModal(offer)} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:border-blue-100 rounded-xl transition-all shadow-sm">
+                                                        <Pencil className="w-4 h-4" />
+                                                    </button>
+                                                    <button onClick={() => handleDelete(offer._id)} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-rose-600 hover:border-rose-100 rounded-xl transition-all shadow-sm">
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
 
-                        return (
-                            <div
-                                key={offer._id}
-                                className="px-4 py-4 flex flex-col md:flex-row md:items-center gap-4 hover:bg-slate-50/40 transition-colors"
-                            >
-                                <div className="flex items-center gap-3 md:w-[260px]">
-                                    <div className={cn(
-                                        "h-12 w-12 rounded-2xl flex items-center justify-center text-white",
-                                        styleMeta.className
-                                    )}>
-                                        <IconComp className="h-6 w-6" />
-                                    </div>
-                                    <div>
-                                        <p className="text-xs font-black text-slate-900">
-                                            #{idx + 1} • {offer.title}
-                                        </p>
-                                        {offer.code && (
-                                            <p className="text-[10px] font-mono font-bold text-slate-500 mt-0.5">
-                                                CODE: {offer.code}
-                                            </p>
-                                        )}
-                                        {offer.appliesOnOrderNumber && (
-                                            <p className="text-[10px] font-bold text-emerald-600 mt-0.5">
-                                                On order #{offer.appliesOnOrderNumber}
-                                            </p>
-                                        )}
-                                    </div>
+                {/* Incentive Insight */}
+                <div className="bg-slate-900 rounded-[2.5rem] p-8 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-110 transition-transform duration-1000">
+                        <Sparkles className="w-64 h-64 text-white" />
+                    </div>
+                    <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
+                        <div>
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2 bg-orange-500/20 rounded-xl">
+                                    <Activity className="w-5 h-5 text-orange-400" />
                                 </div>
-
-                                <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
-                                    <div>
-                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                            Categories
-                                        </p>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {(offer.categoryIds || []).map(id => (
-                                                <span
-                                                    key={id}
-                                                    className="px-2 py-1 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700"
-                                                >
-                                                    {categoryMap[id]?.name || 'Unknown'}
-                                                </span>
-                                            ))}
-                                            {(!offer.categoryIds || offer.categoryIds.length === 0) && (
-                                                <span className="text-[10px] text-slate-400">None selected</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                            Products
-                                        </p>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {(offer.productIds || []).slice(0, 3).map(id => (
-                                                <span
-                                                    key={id}
-                                                    className="px-2 py-1 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700"
-                                                >
-                                                    {productMap[id]?.name || 'Product'}
-                                                </span>
-                                            ))}
-                                            {offer.productIds && offer.productIds.length > 3 && (
-                                                <span className="text-[10px] text-slate-500">
-                                                    +{offer.productIds.length - 3} more
-                                                </span>
-                                            )}
-                                            {(!offer.productIds || offer.productIds.length === 0) && (
-                                                <span className="text-[10px] text-slate-400">None selected</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                            Meta
-                                        </p>
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-[10px] font-bold text-slate-500">
-                                                Order: {offer.order ?? idx}
-                                            </span>
-                                            <Badge
-                                                variant={offer.status === 'active' ? 'success' : 'secondary'}
-                                                className="text-[9px] font-black uppercase"
-                                            >
-                                                {offer.status}
-                                            </Badge>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-2 self-start md:self-stretch md:flex-col md:justify-between">
-                                    <div className="flex items-center gap-1">
-                                        <button
-                                            disabled={idx === 0}
-                                            onClick={() => handleReorder('up', offer)}
-                                            className={cn(
-                                                "p-1.5 rounded-xl border text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all",
-                                                idx === 0 && "opacity-30 cursor-not-allowed"
-                                            )}
-                                        >
-                                            <HiOutlineArrowUpCircle className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            disabled={idx === offers.length - 1}
-                                            onClick={() => handleReorder('down', offer)}
-                                            className={cn(
-                                                "p-1.5 rounded-xl border text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all",
-                                                idx === offers.length - 1 && "opacity-30 cursor-not-allowed"
-                                            )}
-                                        >
-                                            <HiOutlineArrowDownCircle className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                    <div className="flex items-center gap-1">
-                                        <button
-                                            onClick={() => openEditModal(offer)}
-                                            className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
-                                        >
-                                            <HiOutlinePencilSquare className="h-5 w-5" />
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(offer._id)}
-                                            className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
-                                        >
-                                            <HiOutlineTrash className="h-5 w-5" />
-                                        </button>
-                                    </div>
-                                </div>
+                                <h4 className="text-lg font-black text-white uppercase tracking-tight">Conversion Protocol</h4>
                             </div>
-                        );
-                    })}
-
-                    {offers.length === 0 && !isLoading && (
-                        <div className="p-16 text-center">
-                            <div className="h-16 w-16 rounded-2xl bg-slate-50 flex items-center justify-center mx-auto mb-4">
-                                <HiOutlineSparkles className="h-8 w-8 text-slate-200" />
-                            </div>
-                            <h3 className="text-lg font-black text-slate-900">No offers configured yet</h3>
-                            <p className="text-sm font-bold text-slate-400 mt-2">
-                                Click &quot;New Offer&quot; to create your first offer card.
+                            <p className="text-sm font-medium text-slate-400 max-w-xl leading-relaxed">
+                                Offer nodes are strategically sequenced to maximize user engagement. Direct taxonomy binding ensures high-relevance incentive distribution across all user segments.
                             </p>
                         </div>
-                    )}
+                        <button className="px-8 py-4 bg-white text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-3">
+                            Audit Performance <ArrowRightCircle className="w-4 h-4" />
+                        </button>
+                    </div>
                 </div>
-            </Card>
+            </div>
 
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title={editingOffer ? "Edit Offer" : "Create Offer"}
-            >
-                <form onSubmit={handleSave} className="space-y-6">
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            Offer Title
-                        </label>
-                        <input
-                            value={formData.title}
-                            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-                            placeholder="E.g. 60% OFF on first order"
-                            className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none ring-1 ring-transparent focus:ring-primary/20"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            Description
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={formData.description}
-                            onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                            placeholder="Short copy to explain this offer"
-                            className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none resize-none"
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Offer Code
-                            </label>
-                            <input
-                                value={formData.code}
-                                onChange={(e) => setFormData(prev => ({ ...prev, code: e.target.value.toUpperCase() }))}
-                                placeholder="WELCOME60"
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-mono font-black uppercase tracking-widest outline-none"
-                            />
+            {/* Orchestration Modal */}
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-4xl overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg">
+                                    <Megaphone className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Incentive Orchestration</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Engagement Node Modulation Protocol</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setIsModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><X className="w-6 h-6" /></button>
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Applies on order #
-                            </label>
-                            <input
-                                type="number"
-                                min={1}
-                                value={formData.appliesOnOrderNumber}
-                                onChange={(e) => setFormData(prev => ({ ...prev, appliesOnOrderNumber: e.target.value }))}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none"
-                            />
-                        </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Style
-                            </label>
-                            <div className="flex gap-2">
-                                {STYLE_OPTIONS.map(opt => (
-                                    <button
-                                        key={opt.id}
-                                        type="button"
-                                        onClick={() => setFormData(prev => ({ ...prev, style: opt.id }))}
+                        <div className="flex h-[600px]">
+                            {/* Sidebar Tabs */}
+                            <div className="w-64 border-r border-slate-100 bg-slate-50/30 p-6 space-y-2">
+                                {[
+                                    { id: 'identity', label: 'Identity Node', icon: Tag },
+                                    { id: 'style', label: 'Visual Style', icon: Palette },
+                                    { id: 'associations', label: 'Target Matrix', icon: Target },
+                                ].map((tab) => (
+                                    <button 
+                                        key={tab.id} onClick={() => setModalTab(tab.id)}
                                         className={cn(
-                                            "flex-1 px-3 py-2 rounded-2xl text-[11px] font-bold border flex items-center justify-center gap-1",
-                                            formData.style === opt.id
-                                                ? "border-slate-900 bg-slate-900 text-white"
-                                                : "border-slate-200 bg-slate-50 text-slate-600"
+                                            "w-full flex items-center gap-3 px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all",
+                                            modalTab === tab.id ? "bg-slate-900 text-white shadow-lg" : "text-slate-500 hover:bg-slate-50"
                                         )}
                                     >
-                                        <span className={cn("h-3 w-3 rounded-full", opt.className)} />
-                                        {opt.label}
+                                        <tab.icon className="w-4 h-4" /> {tab.label}
                                     </button>
                                 ))}
+                                
+                                {/* Preview Card */}
+                                <div className="mt-auto p-4 bg-white rounded-3xl border border-slate-100 shadow-sm">
+                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 text-center">Live Mockup</p>
+                                    <div className={cn(
+                                        "w-full p-4 rounded-2xl flex flex-col items-center text-center text-white",
+                                        STYLE_OPTIONS.find(s => s.id === formData.style)?.className || STYLE_OPTIONS[0].className
+                                    )}>
+                                        <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center mb-2">
+                                            {React.createElement(ICON_OPTIONS.find(i => i.id === formData.icon)?.icon || Sparkles, { className: "w-5 h-5" })}
+                                        </div>
+                                        <p className="text-[10px] font-black uppercase tracking-tight truncate w-full">{formData.title || 'Incentive Title'}</p>
+                                        <p className="text-[8px] font-mono font-black mt-1 bg-white/20 px-2 py-0.5 rounded uppercase">{formData.code || 'WELCOME60'}</p>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Icon
-                            </label>
-                            <div className="flex gap-2">
-                                {ICON_OPTIONS.map(opt => {
-                                    const Icon = opt.icon;
-                                    return (
-                                        <button
-                                            key={opt.id}
-                                            type="button"
-                                            onClick={() => setFormData(prev => ({ ...prev, icon: opt.id }))}
-                                            className={cn(
-                                                "flex-1 px-3 py-2 rounded-2xl text-[11px] font-bold border flex items-center justify-center gap-1",
-                                                formData.icon === opt.id
-                                                    ? "border-slate-900 bg-slate-900 text-white"
-                                                    : "border-slate-200 bg-slate-50 text-slate-600"
-                                            )}
-                                        >
-                                            <Icon className="h-4 w-4" />
-                                            {opt.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Attach Categories (optional)
-                            </label>
-                            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
-                                {categories.map(c => {
-                                    const isSelected = formData.categoryIds.includes(c._id);
-                                    return (
-                                        <button
-                                            key={c._id}
-                                            type="button"
-                                            onClick={() =>
-                                                setFormData(prev => ({
-                                                    ...prev,
-                                                    categoryIds: isSelected
-                                                        ? prev.categoryIds.filter(id => id !== c._id)
-                                                        : [...prev.categoryIds, c._id],
-                                                }))
-                                            }
-                                            className={cn(
-                                                "px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                isSelected
-                                                    ? "bg-primary text-white border-primary"
-                                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                            )}
-                                        >
-                                            {c.name}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Attach Products (optional)
-                            </label>
-                            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
-                                {products.map(p => {
-                                    const isSelected = formData.productIds.includes(p._id);
-                                    return (
-                                        <button
-                                            key={p._id}
-                                            type="button"
-                                            onClick={() =>
-                                                setFormData(prev => ({
-                                                    ...prev,
-                                                    productIds: isSelected
-                                                        ? prev.productIds.filter(id => id !== p._id)
-                                                        : [...prev.productIds, p._id],
-                                                }))
-                                            }
-                                            className={cn(
-                                                "px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                isSelected
-                                                    ? "bg-emerald-500 text-white border-emerald-500"
-                                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                            )}
-                                        >
-                                            {p.name}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </div>
+                            <div className="flex-1 p-10 overflow-y-auto space-y-8">
+                                {modalTab === 'identity' && (
+                                    <div className="space-y-8">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Incentive Identity Title</label>
+                                            <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="E.g. 60% OFF ON FIRST ORDER" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all uppercase tracking-tight" />
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Strategic Description</label>
+                                            <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Short copy for engagement manifest..." className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-600 outline-none min-h-[100px] resize-none" />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Incentive Code</label>
+                                                <input type="text" value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} placeholder="WELCOME60" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-mono font-black text-blue-600 outline-none tracking-widest uppercase" />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Applies on Order #</label>
+                                                <input type="number" min={1} value={formData.appliesOnOrderNumber} onChange={(e) => setFormData({ ...formData, appliesOnOrderNumber: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-8 pt-4">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Sequence Order</label>
+                                                <input type="number" value={formData.order} onChange={(e) => setFormData({ ...formData, order: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Node Status</label>
+                                                <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                    <option value="active">ACTIVE</option><option value="inactive">INACTIVE</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Display Order
-                            </label>
-                            <input
-                                type="number"
-                                min={0}
-                                value={formData.order}
-                                onChange={(e) => setFormData(prev => ({ ...prev, order: e.target.value }))}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none"
-                            />
+                                {modalTab === 'style' && (
+                                    <div className="space-y-10">
+                                        <div className="space-y-6">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Palette className="w-4 h-4 text-orange-500" /> Atmospheric Palette</label>
+                                            <div className="grid grid-cols-3 gap-4">
+                                                {STYLE_OPTIONS.map(opt => (
+                                                    <button key={opt.id} type="button" onClick={() => setFormData({ ...formData, style: opt.id })} className={cn("p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3", formData.style === opt.id ? "border-slate-900 bg-slate-50 shadow-xl" : "border-transparent bg-white hover:border-slate-100")}>
+                                                        <div className={cn("w-12 h-12 rounded-2xl shadow-lg", opt.className)} />
+                                                        <span className="text-[9px] font-black uppercase tracking-widest text-slate-600">{opt.label}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="space-y-6">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-purple-500" /> Identity Iconography</label>
+                                            <div className="grid grid-cols-3 gap-4">
+                                                {ICON_OPTIONS.map(opt => {
+                                                    const Icon = opt.icon;
+                                                    return (
+                                                        <button key={opt.id} type="button" onClick={() => setFormData({ ...formData, icon: opt.id })} className={cn("p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3", formData.icon === opt.id ? "border-slate-900 bg-slate-50 shadow-xl" : "border-transparent bg-white hover:border-slate-100")}>
+                                                            <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-lg">
+                                                                <Icon className="w-6 h-6" />
+                                                            </div>
+                                                            <span className="text-[9px] font-black uppercase tracking-widest text-slate-600">{opt.label}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'associations' && (
+                                    <div className="space-y-10">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><ListTree className="w-4 h-4 text-blue-500" /> Taxonomy Matrix</label>
+                                            <div className="flex flex-wrap gap-2 p-6 bg-slate-50 rounded-[2rem] border border-slate-100 max-h-[160px] overflow-y-auto">
+                                                {categories.map(c => {
+                                                    const sel = formData.categoryIds.includes(c._id);
+                                                    return (
+                                                        <button key={c._id} type="button" onClick={() => setFormData(prev => ({ ...prev, categoryIds: sel ? prev.categoryIds.filter(id => id !== c._id) : [...prev.categoryIds, c._id] }))} className={cn("px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all", sel ? "bg-slate-900 text-white shadow-lg shadow-slate-200" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50")}>{c.name}</button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Box className="w-4 h-4 text-emerald-500" /> Entity Binding</label>
+                                            <div className="flex flex-wrap gap-2 p-6 bg-slate-50 rounded-[2rem] border border-slate-100 max-h-[240px] overflow-y-auto">
+                                                {products.map(p => {
+                                                    const sel = formData.productIds.includes(p._id);
+                                                    return (
+                                                        <button key={p._id} type="button" onClick={() => setFormData(prev => ({ ...prev, productIds: sel ? prev.productIds.filter(id => id !== p._id) : [...prev.productIds, p._id] }))} className={cn("px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all", sel ? "bg-emerald-600 text-white shadow-lg shadow-emerald-100" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50")}>{p.name}</button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                Status
-                            </label>
-                            <select
-                                value={formData.status}
-                                onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none"
+
+                        <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+                            <button onClick={() => setIsModalOpen(false)} className="flex-1 py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button 
+                                onClick={handleSave}
+                                className="flex-[2] py-4 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-slate-200 hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-3"
                             >
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
+                                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Commit Protocol
+                            </button>
                         </div>
                     </div>
-
-                    <div className="flex gap-4 pt-4">
-                        <button
-                            type="button"
-                            onClick={() => setIsModalOpen(false)}
-                            className="flex-1 py-4 bg-slate-100 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest"
-                        >
-                            CANCEL
-                        </button>
-                        <button
-                            type="submit"
-                            className="flex-1 py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-                        >
-                            {editingOffer ? 'SAVE CHANGES' : 'CREATE OFFER'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+                </div>
+            )}
         </div>
     );
 };
 
 export default OffersManagement;
-

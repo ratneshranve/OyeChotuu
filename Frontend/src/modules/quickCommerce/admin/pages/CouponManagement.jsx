@@ -1,36 +1,23 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
-import Modal from '@shared/components/ui/Modal';
-import { useToast } from '@shared/components/ui/Toast';
-import {
-    HiOutlinePlus,
-    HiOutlineTicket,
-    HiOutlineMagnifyingGlass,
-    HiOutlineFunnel,
-    HiOutlineTrash,
-    HiOutlinePencilSquare,
-    HiOutlineCalendarDays,
-    HiOutlineUsers,
-    HiOutlineBanknotes,
-    HiOutlineClock,
-    HiOutlineCheckCircle,
-    HiOutlineXMark,
-    HiOutlineEye
-} from 'react-icons/hi2';
+import { 
+    Plus, Ticket, Search, Filter, Trash2, Pencil, CalendarDays, 
+    Users, Banknote, Clock, CheckCircle2, X, Eye, RefreshCw,
+    Loader2, MoreVertical, TrendingUp, Percent, Tag, AlertTriangle,
+    Zap, Sparkles, ShieldCheck, ArrowRightCircle, History, Landmark,
+    Smartphone, FileText, IndianRupee, Megaphone, Share2, Activity,
+    Calendar, UserCheck, BarChart3, Copy, Scissors
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
 import { adminApi } from '../services/adminApi';
+import { toast } from 'sonner';
 
 const CouponManagement = () => {
-    const { showToast } = useToast();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [editingCoupon, setEditingCoupon] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [isLoading, setIsLoading] = useState(false);
-
     const [coupons, setCoupons] = useState([]);
 
     const [formData, setFormData] = useState({
@@ -48,26 +35,25 @@ const CouponManagement = () => {
         description: '',
     });
 
-    useEffect(() => {
-        const fetchCoupons = async () => {
-            try {
-                setIsLoading(true);
-                const res = await adminApi.getCoupons({
-                    status: statusFilter === 'all' ? undefined : statusFilter,
-                    search: searchTerm || undefined,
-                });
-                if (res.data.success) {
-                    const list = res.data.result || res.data.results || [];
-                    setCoupons(list);
-                }
-            } catch (error) {
-                showToast('Failed to load coupons', 'error');
-            } finally {
-                setIsLoading(false);
+    const fetchCoupons = async () => {
+        try {
+            setIsLoading(true);
+            const res = await adminApi.getCoupons({
+                status: statusFilter === 'all' ? undefined : statusFilter,
+                search: searchTerm || undefined,
+            });
+            if (res.data.success) {
+                const list = res.data.result || res.data.results || [];
+                setCoupons(list);
             }
-        };
-        fetchCoupons();
-    }, [statusFilter, searchTerm]);
+        } catch (error) {
+            toast.error('Failed to hydrate campaign ledger');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => { fetchCoupons(); }, [statusFilter, searchTerm]);
 
     const stats = useMemo(() => {
         const now = new Date();
@@ -82,15 +68,13 @@ const CouponManagement = () => {
             const diffDays = (till - now) / (1000 * 60 * 60 * 24);
             return diffDays >= 0 && diffDays <= 7;
         });
-        return {
-            total: coupons.length,
-            active: active.length,
-            totalRedeemed: coupons.reduce((acc, c) => acc + (c.usedCount || 0), 0),
-            expiringSoon: expiringSoon.length,
-        };
+        return [
+            { label: 'Campaign Base', value: coupons.length, icon: Ticket, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Active Codes', value: active.length, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+            { label: 'Conversions', value: coupons.reduce((acc, c) => acc + (c.usedCount || 0), 0), icon: Zap, color: 'text-purple-600', bg: 'bg-purple-50' },
+            { label: 'Critical Expiry', value: expiringSoon.length, icon: Clock, color: 'text-rose-600', bg: 'bg-rose-50' },
+        ];
     }, [coupons]);
-
-    const filteredCoupons = coupons;
 
     const handleOpenModal = (coupon = null) => {
         if (coupon) {
@@ -145,416 +129,324 @@ const CouponManagement = () => {
 
             if (editingCoupon?._id) {
                 await adminApi.updateCoupon(editingCoupon._id, payload);
-                showToast('Coupon updated successfully', 'success');
+                toast.success('Campaign protocol updated successfully');
             } else {
                 await adminApi.createCoupon(payload);
-                showToast('New coupon launched!', 'success');
+                toast.success('New campaign initialized!');
             }
             setIsModalOpen(false);
-            setEditingCoupon(null);
-            const res = await adminApi.getCoupons();
-            if (res.data.success) {
-                const list = res.data.result || res.data.results || [];
-                setCoupons(list);
-            }
+            fetchCoupons();
         } catch (error) {
-            showToast(error.response?.data?.message || 'Failed to save coupon', 'error');
+            toast.error(error.response?.data?.message || 'Campaign synchronization failed');
         }
     };
 
     const handleDelete = async (id) => {
         try {
             await adminApi.deleteCoupon(id);
-            setCoupons(coupons.filter(c => c._id !== id));
+            toast.warning('Campaign node pruned');
             setDeleteTarget(null);
-            showToast('Coupon removed', 'warning');
+            fetchCoupons();
         } catch (error) {
-            showToast('Failed to delete coupon', 'error');
+            toast.error('Failed to prune campaign node');
         }
     };
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
-            {/* Header Area */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-3">
-                        Promo Engine
-                        <Badge variant="primary" className="text-[10px] font-black uppercase tracking-widest">v4.2 PRO</Badge>
-                    </h1>
-                    <p className="ds-description mt-1">Design, deploy, and track high-conversion discount campaigns.</p>
-                </div>
-                <button
-                    onClick={() => handleOpenModal()}
-                    className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-                >
-                    <HiOutlinePlus className="h-5 w-5" />
-                    CREATE NEW PROMO
-                </button>
-            </div>
-
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {[
-                    { label: 'Total Coupons', value: stats.total, icon: HiOutlineTicket, color: 'indigo' },
-                    { label: 'Active Codes', value: stats.active, icon: HiOutlineCheckCircle, color: 'emerald' },
-                    { label: 'Redemptions', value: stats.totalRedeemed.toLocaleString(), icon: HiOutlineUsers, color: 'amber' },
-                    { label: 'Expiring Soon', value: stats.expiringSoon, icon: HiOutlineClock, color: 'rose' },
-                ].map((s, i) => (
-                    <Card key={i} className="p-6 border-none shadow-xl ring-1 ring-slate-100 bg-white group hover:ring-primary/20 transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className={cn("p-2.5 rounded-2xl",
-                                s.color === 'indigo' && "bg-indigo-50 text-indigo-600",
-                                s.color === 'emerald' && "bg-emerald-50 text-emerald-600",
-                                s.color === 'amber' && "bg-amber-50 text-amber-600",
-                                s.color === 'rose' && "bg-rose-50 text-rose-600",
-                            )}>
-                                <s.icon className="h-6 w-6" />
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Section */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                                <Ticket className="w-6 h-6 text-white" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Campaign Hub</h1>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Promo Codes & Incentive Governance</p>
                             </div>
                         </div>
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">{s.label}</h4>
-                        <h3 className="text-2xl font-black text-slate-900">{s.value}</h3>
-                    </Card>
-                ))}
-            </div>
-
-            {/* Main Content Area */}
-            <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
-                {/* Table Filters */}
-                <div className="p-4 border-b border-slate-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex items-center gap-4 flex-1">
-                        <div className="relative group flex-1 max-w-md">
-                            <HiOutlineMagnifyingGlass className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-colors" />
-                            <input
-                                type="text"
-                                placeholder="Search by code or description..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none ring-1 ring-transparent focus:ring-primary/10 transition-all"
-                            />
-                        </div>
-                        <div className="flex bg-slate-100 p-1.5 rounded-2xl">
-                            {['all', 'active', 'expired'].map((filter) => (
-                                <button
-                                    key={filter}
-                                    onClick={() => setStatusFilter(filter)}
-                                    className={cn(
-                                        "px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
-                                        statusFilter === filter ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
-                                    )}
-                                >
-                                    {filter}
-                                </button>
-                            ))}
+                        <div className="flex items-center gap-3">
+                            <button onClick={fetchCoupons} className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-slate-100">
+                                <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                            </button>
+                            <button onClick={() => handleOpenModal()} className="flex items-center gap-2 px-8 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all">
+                                <Plus className="w-4 h-4 text-orange-400" /> New Campaign
+                            </button>
                         </div>
                     </div>
-                </div>
 
-                {/* Coupons Table */}
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="bg-slate-50/50 border-b border-slate-50">
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Coupon Code</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Offerings</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Performance</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Validity</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Status</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {isLoading && (
-                                <tr>
-                                    <td colSpan="6" className="text-center py-8 text-slate-400 text-sm">
-                                        Loading coupons...
-                                    </td>
-                                </tr>
-                            )}
-                            {!isLoading && filteredCoupons.map((c) => (
-                                <tr key={c._id} className="group hover:bg-slate-50/30 transition-colors">
-                                    <td className="px-4 py-6">
-                                        <div className="flex items-center gap-4">
-                                            <div className="h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                                                <HiOutlineTicket className="h-6 w-6" />
-                                            </div>
-                                            <div>
-                                                <span className="text-sm font-black text-slate-900 tracking-wider bg-slate-100 px-2 py-1 rounded-lg border-2 border-dashed border-slate-300">{c.code}</span>
-                                                <p className="text-[10px] font-bold text-slate-400 mt-1">{c.title}</p>
-                                                <p className="text-[10px] font-medium text-slate-400 mt-0.5 line-clamp-2">{c.description}</p>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-6">
-                                        <div className="space-y-1">
-                                            <p className="text-xs font-black text-slate-900">
-                                                {c.discountType === 'percentage' ? `${c.discountValue}% OFF` : c.discountType === 'free_delivery' ? 'Free Delivery' : `₹${c.discountValue} OFF`}
-                                            </p>
-                                            {c.minOrderValue > 0 && (
-                                                <p className="text-[10px] font-bold text-slate-400">Min. Order: ₹{c.minOrderValue}</p>
-                                            )}
-                                            <p className="text-[10px] font-bold text-slate-400 capitalize">Type: {c.couponType?.replace(/_/g, ' ') || 'generic'}</p>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-6">
-                                        <div className="space-y-2">
-                                            <div className="flex justify-between items-end">
-                                                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Redeemed</span>
-                                                <span className="text-xs font-black text-slate-900">{c.usedCount || 0}{c.usageLimit ? `/${c.usageLimit}` : ''}</span>
-                                            </div>
-                                            <div className="h-1.5 w-32 bg-slate-100 rounded-full overflow-hidden">
-                                                <div
-                                                    className="h-full bg-indigo-500 rounded-full transition-all duration-1000"
-                                                    style={{ width: c.usageLimit ? `${((c.usedCount || 0) / c.usageLimit) * 100}%` : '0%' }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-6">
-                                        <div className="flex items-center gap-2 text-slate-500">
-                                            <HiOutlineCalendarDays className="h-4 w-4" />
-                                            <span className="text-[10px] font-bold uppercase tracking-tighter">
-                                                {c.validFrom ? new Date(c.validFrom).toLocaleDateString() : '—'} - {c.validTill ? new Date(c.validTill).toLocaleDateString() : '—'}
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-6 text-center">
-                                        <Badge variant={c.isActive ? 'success' : 'secondary'} className="text-[9px] font-black uppercase">
-                                            {c.isActive ? 'active' : 'inactive'}
-                                        </Badge>
-                                    </td>
-                                    <td className="px-4 py-6">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <button
-                                                onClick={() => handleOpenModal(c)}
-                                                className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
-                                            >
-                                                <HiOutlinePencilSquare className="h-5 w-5" />
-                                            </button>
-                                            <button
-                                                onClick={() => setDeleteTarget(c)}
-                                                className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
-                                            >
-                                                <HiOutlineTrash className="h-5 w-5" />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                {filteredCoupons.length === 0 && (
-                    <div className="p-20 text-center">
-                        <div className="h-20 w-20 bg-slate-50 rounded-xl flex items-center justify-center mx-auto mb-6">
-                            <HiOutlineTicket className="h-10 w-10 text-slate-200" />
-                        </div>
-                        <h3 className="text-lg font-black text-slate-900">No codes found</h3>
-                        <p className="text-sm font-bold text-slate-400 mt-2">Try adjusting your filters or create a new promotion.</p>
-                    </div>
-                )}
-            </Card>
-
-            {/* Delete confirmation dialog */}
-            <AnimatePresence>
-                {deleteTarget && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.95 }}
-                            className="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden"
-                        >
-                            <div className="p-6 text-center">
-                                <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
-                                    <HiOutlineTrash className="w-6 h-6" />
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-10 pt-10 border-t border-slate-50">
+                        {stats.map((stat, i) => (
+                            <div key={i} className="p-6 bg-slate-50/50 rounded-[2rem] border border-slate-100 group hover:border-blue-200 transition-all">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shadow-sm", stat.bg)}>
+                                        <stat.icon className={cn("w-5 h-5", stat.color)} />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg border border-slate-100">
+                                        <div className="w-1 h-1 rounded-full bg-blue-500 animate-pulse" />
+                                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Live</span>
+                                    </div>
                                 </div>
-                                <h3 className="text-lg font-bold text-slate-900 mb-2">Delete coupon?</h3>
-                                <p className="text-slate-500 text-sm mb-6">
-                                    Are you sure you want to remove{' '}
-                                    <span className="font-semibold text-slate-900">{deleteTarget.code}</span>? This action cannot be undone.
-                                </p>
-                                <div className="flex gap-3 justify-center">
-                                    <button
-                                        onClick={() => setDeleteTarget(null)}
-                                        className="px-4 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-medium transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={() => handleDelete(deleteTarget.id)}
-                                        className="px-4 py-2.5 bg-rose-600 text-white rounded-xl font-medium hover:bg-rose-700 transition-colors"
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
+                                <p className="text-2xl font-black text-slate-900 tracking-tighter">{stat.value}</p>
                             </div>
-                        </motion.div>
+                        ))}
                     </div>
-                )}
-            </AnimatePresence>
+                </div>
 
-            {/* Modal for Create/Edit */}
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title={editingCoupon ? "Modify Promotion" : "New Promotion Protocol"}
-            >
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Promo Code</label>
-                            <input
-                                required
-                                value={formData.code}
-                                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                                placeholder="E.G. SUMMER50"
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black uppercase tracking-widest outline-none ring-1 ring-transparent focus:ring-primary/20"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Discount Kind</label>
-                            <select
-                                value={formData.discountType}
-                                onChange={(e) => setFormData({ ...formData, discountType: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            >
-                                <option value="percentage">Percentage (%)</option>
-                                <option value="fixed">Fixed Amount (₹)</option>
-                                <option value="free_delivery">Free Delivery</option>
+                {/* Filter & Search Bar */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex flex-wrap items-center gap-4 flex-1">
+                            <div className="relative group flex-1 max-w-md">
+                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-blue-500 transition-colors" />
+                                <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search codes or campaign titles..." className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all" />
+                            </div>
+                            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-6 py-3 bg-slate-50 border border-slate-100 rounded-xl text-[10px] font-black uppercase tracking-widest outline-none text-slate-600 cursor-pointer">
+                                <option value="all">Global Status</option><option value="active">Active</option><option value="inactive">Inactive</option>
                             </select>
                         </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Coupon Strategy</label>
-                        <select
-                            value={formData.couponType}
-                            onChange={(e) => setFormData({ ...formData, couponType: e.target.value })}
-                            className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                        >
-                            <option value="generic">Generic Discount</option>
-                            <option value="bulk_order">Bulk Order Discount</option>
-                            <option value="min_order_value">Minimum Order Value Coupon</option>
-                            <option value="free_delivery">Free Delivery Coupon</option>
-                            <option value="category_based">Category-Based Coupon</option>
-                            <option value="monthly_volume">Monthly Volume Coupon</option>
-                        </select>
-                        <p className="text-[10px] text-slate-400">
-                            Choose the logic: bulk order, MOV, free delivery, specific categories, or monthly volume buyers.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Discount Value</label>
-                            <input
-                                required
-                                type="number"
-                                value={formData.discountValue}
-                                onChange={(e) => setFormData({ ...formData, discountValue: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Min Order Requirement</label>
-                            <input
-                                required
-                                type="number"
-                                value={formData.minOrderValue}
-                                onChange={(e) => setFormData({ ...formData, minOrderValue: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
+                        <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mr-2">Displaying {coupons.length} Campaign Nodes</span>
                         </div>
                     </div>
+                </div>
 
-                    <div className="grid grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Max Discount (optional)</label>
-                            <input
-                                type="number"
-                                value={formData.maxDiscount}
-                                onChange={(e) => setFormData({ ...formData, maxDiscount: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
+                {/* Campaign Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {isLoading ? (
+                        <div className="col-span-full py-24 text-center bg-white rounded-[2.5rem] border border-slate-200">
+                            <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" />
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4">Syncing Campaign Matrix</p>
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Uses (optional)</label>
-                            <input
-                                type="number"
-                                value={formData.usageLimit}
-                                onChange={(e) => setFormData({ ...formData, usageLimit: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
+                    ) : coupons.length === 0 ? (
+                        <div className="col-span-full py-24 text-center bg-white rounded-[2.5rem] border border-slate-200 opacity-20">
+                            <Scissors className="w-12 h-12 mx-auto mb-4" />
+                            <p className="text-[10px] font-black uppercase tracking-widest">No active campaign nodes found</p>
                         </div>
+                    ) : coupons.map((coupon) => (
+                        <div key={coupon._id} className="bg-white rounded-[2.5rem] shadow-sm border border-slate-200 p-8 group relative overflow-hidden hover:shadow-xl hover:shadow-slate-200/50 transition-all">
+                            {/* Decorative Cutout Edge */}
+                            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-slate-50 rounded-b-full border-x border-b border-slate-200" />
+                            
+                            <div className="flex flex-col gap-6">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2.5 bg-blue-50 rounded-xl">
+                                            <Tag className="w-5 h-5 text-blue-600" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-black text-slate-900 uppercase tracking-tight">{coupon.title || 'UNNAMED CAMPAIGN'}</h4>
+                                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Type: {coupon.couponType}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className={cn(
+                                            "px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest flex items-center gap-1.5",
+                                            coupon.isActive ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-rose-50 text-rose-600 border border-rose-100"
+                                        )}>
+                                            <div className={cn("w-1 h-1 rounded-full", coupon.isActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500")} />
+                                            {coupon.isActive ? 'ACTIVE' : 'INACTIVE'}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-4 py-6 px-8 bg-slate-50/50 rounded-3xl border-2 border-dashed border-slate-200 relative">
+                                    <div className="flex-1">
+                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">PROMO CODE</p>
+                                        <p className="text-xl font-mono font-black text-slate-900 tracking-[0.2em]">{coupon.code}</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-[9px] font-black text-blue-600 uppercase tracking-widest mb-1">INCENTIVE</p>
+                                        <p className="text-xl font-black text-slate-900">
+                                            {coupon.discountType === 'percentage' ? `${coupon.discountValue}%` : `₹${coupon.discountValue}`}
+                                            <span className="text-[10px] ml-1 font-bold text-slate-400 uppercase">OFF</span>
+                                        </p>
+                                    </div>
+                                    <button onClick={() => { navigator.clipboard.writeText(coupon.code); toast.info('Code copied to clipboard'); }} className="absolute -right-3 top-1/2 -translate-y-1/2 p-2 bg-white rounded-xl border border-slate-100 shadow-sm text-slate-400 hover:text-blue-600 transition-colors">
+                                        <Copy className="w-4 h-4" />
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="p-4 bg-slate-50/30 rounded-2xl border border-slate-100">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <BarChart3 className="w-3.5 h-3.5 text-purple-500" />
+                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">CONVERSION</span>
+                                        </div>
+                                        <p className="text-sm font-black text-slate-900">{coupon.usedCount || 0} <span className="text-[9px] font-bold text-slate-400">Uses</span></p>
+                                        {coupon.usageLimit && (
+                                            <div className="mt-2 w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                                                <div className="h-full bg-purple-500" style={{ width: `${Math.min((coupon.usedCount || 0) / coupon.usageLimit * 100, 100)}%` }} />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="p-4 bg-slate-50/30 rounded-2xl border border-slate-100">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">VALIDITY</span>
+                                        </div>
+                                        <p className="text-sm font-black text-slate-900 truncate">{coupon.validTill ? new Date(coupon.validTill).toLocaleDateString() : 'FOREVER'}</p>
+                                        <p className="text-[8px] font-bold text-slate-400 uppercase mt-1">Exp Date</p>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-3 pt-4 border-t border-slate-50">
+                                    <button onClick={() => handleOpenModal(coupon)} className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-900 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all">
+                                        <Pencil className="w-3.5 h-3.5 text-orange-400" /> Reconfigure
+                                    </button>
+                                    <button onClick={() => setDeleteTarget(coupon)} className="p-3 bg-rose-50 text-rose-500 rounded-2xl hover:bg-rose-100 transition-all border border-rose-100">
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Campaign Architecture Insight */}
+                <div className="bg-slate-900 rounded-[2.5rem] p-8 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-110 transition-transform duration-1000">
+                        <Sparkles className="w-64 h-64 text-white" />
                     </div>
-
-                    <div className="grid grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Per User Limit</label>
-                            <input
-                                type="number"
-                                min={1}
-                                value={formData.perUserLimit}
-                                onChange={(e) => setFormData({ ...formData, perUserLimit: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
+                    <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
+                        <div>
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2 bg-orange-500/20 rounded-xl">
+                                    <TrendingUp className="w-5 h-5 text-orange-400" />
+                                </div>
+                                <h4 className="text-lg font-black text-white uppercase tracking-tight">Campaign Architecture</h4>
+                            </div>
+                            <p className="text-sm font-medium text-slate-400 max-w-xl leading-relaxed">
+                                Campaign codes are subject to global usage governance. Temporal bounds and conversion progress are tracked in real-time to maintain incentive integrity.
+                            </p>
                         </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Start Date</label>
-                            <input
-                                required
-                                type="date"
-                                value={formData.validFrom}
-                                onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">End Date</label>
-                            <input
-                                required
-                                type="date"
-                                value={formData.validTill}
-                                onChange={(e) => setFormData({ ...formData, validTill: e.target.value })}
-                                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Campaign Description</label>
-                        <textarea
-                            required
-                            rows={3}
-                            value={formData.description}
-                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                            placeholder="Briefly describe the campaign..."
-                            className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none resize-none"
-                        />
-                    </div>
-
-                    <div className="flex gap-4 pt-4">
-                        <button
-                            type="button"
-                            onClick={() => setIsModalOpen(false)}
-                            className="flex-1 py-4 bg-slate-100 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest"
-                        >
-                            CANCEL
-                        </button>
-                        <button
-                            type="submit"
-                            className="flex-1 py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-                        >
-                            {editingCoupon ? 'SAVE CHANGES' : 'LAUNCH CAMPAIGN'}
+                        <button className="px-8 py-4 bg-white text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-3">
+                            Audit Performance Matrix <ArrowRightCircle className="w-4 h-4" />
                         </button>
                     </div>
-                </form>
-            </Modal>
+                </div>
+            </div>
+
+            {/* Orchestration Modal */}
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg">
+                                    <Megaphone className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Campaign Initialization</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Incentive Node Modulation Protocol</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setIsModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><X className="w-6 h-6" /></button>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="p-10 space-y-8 max-h-[70vh] overflow-y-auto">
+                            <div className="grid grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Promo Code</label>
+                                    <input type="text" value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} placeholder="E.g. WELCOME100" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-mono font-black text-blue-600 outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all tracking-widest" required />
+                                </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Campaign Title</label>
+                                    <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="E.g. Festive Special" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" required />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Discount Type</label>
+                                    <select value={formData.discountType} onChange={(e) => setFormData({ ...formData, discountType: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none cursor-pointer">
+                                        <option value="percentage">Percentage (%)</option><option value="flat">Flat Amount (₹)</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Discount Value</label>
+                                    <input type="number" value={formData.discountValue} onChange={(e) => setFormData({ ...formData, discountValue: e.target.value })} placeholder={formData.discountType === 'percentage' ? 'E.g. 20' : 'E.g. 100'} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" required />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Min Order Value (₹)</label>
+                                    <input type="number" value={formData.minOrderValue} onChange={(e) => setFormData({ ...formData, minOrderValue: e.target.value })} placeholder="0" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Max Discount (₹)</label>
+                                    <input type="number" value={formData.maxDiscount} onChange={(e) => setFormData({ ...formData, maxDiscount: e.target.value })} placeholder="No Limit" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Global Usage Limit</label>
+                                    <input type="number" value={formData.usageLimit} onChange={(e) => setFormData({ ...formData, usageLimit: e.target.value })} placeholder="Unlimited" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Per User Limit</label>
+                                    <input type="number" value={formData.perUserLimit} onChange={(e) => setFormData({ ...formData, perUserLimit: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Valid From</label>
+                                    <input type="date" value={formData.validFrom} onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase outline-none" />
+                                </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Valid Till</label>
+                                    <input type="date" value={formData.validTill} onChange={(e) => setFormData({ ...formData, validTill: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase outline-none" />
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Campaign Narrative</label>
+                                <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Strategic description for internal manifest..." className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-600 outline-none min-h-[100px] resize-none" />
+                            </div>
+                        </form>
+
+                        <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+                            <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button 
+                                onClick={handleSubmit}
+                                className="flex-[2] py-4 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-slate-200 hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-3"
+                            >
+                                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Commit Campaign
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-10 flex flex-col items-center text-center bg-slate-50/50 border-b border-slate-100">
+                            <div className="w-20 h-20 rounded-[2rem] bg-rose-500 shadow-xl shadow-rose-100 text-white flex items-center justify-center mb-6">
+                                <AlertTriangle className="w-10 h-10" />
+                            </div>
+                            <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Prune Campaign Node</h3>
+                            <p className="text-sm font-medium text-slate-600 mt-6 leading-relaxed px-4">
+                                You are about to permanently remove the campaign code <span className="font-black text-slate-900 font-mono">{deleteTarget.code}</span>. This action will manifest immediately in the engagement matrix.
+                            </p>
+                        </div>
+                        <div className="p-8 flex gap-4 bg-white">
+                            <button onClick={() => setDeleteTarget(null)} className="flex-1 py-4 bg-slate-50 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button onClick={() => handleDelete(deleteTarget._id)} className="flex-[2] py-4 bg-rose-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-rose-100 hover:bg-rose-700 transition-all active:scale-95">
+                                Delete Node
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

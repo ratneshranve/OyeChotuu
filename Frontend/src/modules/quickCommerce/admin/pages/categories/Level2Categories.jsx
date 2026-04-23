@@ -130,7 +130,8 @@ const Level2Categories = () => {
       setDeleteTarget(null);
       fetchCategories();
     } catch (error) {
-      toast.error("Failed to delete category");
+      const errorMsg = error.response?.data?.message || error.response?.data?.error || "Failed to delete category";
+      toast.error(errorMsg);
     }
   };
 
@@ -211,7 +212,8 @@ const Level2Categories = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+      <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
@@ -557,6 +559,7 @@ const Level2Categories = () => {
           </div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 };

@@ -1,46 +1,23 @@
-// Comprehensive Order Management System
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
-import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
-import {
-    Search,
-    Filter,
-    Truck,
-    RotateCcw,
-    MoreVertical,
-    Eye,
-    Trash2,
-    Download,
-    Calendar,
-    ArrowUpRight,
-    Package,
-    MapPin,
-    IndianRupee,
-    ChevronDown,
-    ShoppingBag,
-    Clock,
-    CheckCircle2,
-    XCircle
+import { 
+    Search, Download, Eye, Trash2, IndianRupee, Clock, 
+    CheckCircle2, ShoppingBag, ChevronDown, RefreshCw,
+    Filter, MoreVertical, MapPin, Calendar, Package,
+    ChevronLeft, ChevronRight, X
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { getLegacyStatusFromOrder, adminRouteMatchesOrder } from '@/shared/utils/orderStatus';
 import { cn } from '@/lib/utils';
-import { useToast } from '@shared/components/ui/Toast';
-import {
-    getLegacyStatusFromOrder,
-    adminRouteMatchesOrder,
-} from '@/shared/utils/orderStatus';
 
 const OrdersList = () => {
     const { status = 'all' } = useParams();
     const navigate = useNavigate();
-    const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [dateRange, setDateRange] = useState('All Time');
     const [orders, setOrders] = useState([]);
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(25);
+    const [pageSize] = useState(25);
     const [total, setTotal] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -65,363 +42,239 @@ const OrdersList = () => {
                     workflowStatus: o.workflowStatus,
                     workflowVersion: o.workflowVersion,
                     returnStatus: o.returnStatus,
-                    date: o.createdAt
-                        ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-                        : '',
+                    date: o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '',
+                    time: o.createdAt ? new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '',
                     payment: o.payment?.method === 'cod' ? 'COD' : 'Digital',
                 }));
                 setOrders(formatted);
-                if (typeof payload.total === 'number') {
-                    setTotal(payload.total);
-                } else {
-                    setTotal(formatted.length);
-                }
-                if (typeof payload.page === 'number') {
-                    setPage(payload.page);
-                } else {
-                    setPage(requestedPage);
-                }
+                setTotal(typeof payload.total === 'number' ? payload.total : formatted.length);
+                setPage(typeof payload.page === 'number' ? payload.page : requestedPage);
             }
-        } catch (error) {
-            console.error("Fetch orders error:", error);
-            showToast("Failed to load orders", "error");
-        } finally {
-            setIsLoading(false);
-        }
+        } catch { toast.error('Failed to load orders'); }
+        finally { setIsLoading(false); }
     };
 
     const handleStatusUpdate = async (orderId, newStatus) => {
-        try {
-            await adminApi.updateOrderStatus(orderId, { status: newStatus });
-            showToast(`Order status updated to ${newStatus}`, "success");
-            fetchOrders(); // Refresh table
-        } catch (error) {
-            console.error("Failed to update status:", error);
-            showToast("Failed to update status", "error");
-        }
+        try { 
+            await adminApi.updateOrderStatus(orderId, { status: newStatus }); 
+            toast.success(`Order status updated to ${newStatus}`); 
+            fetchOrders(page); 
+        } catch { toast.error('Failed to update status'); }
     };
 
     const handleDeleteOrder = async (order) => {
-        const orderLabel = String(order?.id || order?._id || '').trim();
-        if (!orderLabel) {
-            showToast("Order id is missing", "error");
-            return;
-        }
-
-        const shouldDelete = window.confirm(
-            `Delete order #${orderLabel} from quick-commerce, seller records, and DB? This cannot be undone.`
-        );
-
-        if (!shouldDelete) return;
-
-        try {
-            await adminApi.deleteOrder(orderLabel);
-            showToast(`Order #${orderLabel} deleted`, "success");
-            setOrders((prev) => (Array.isArray(prev) ? prev.filter((item) => item.id !== order.id) : prev));
-            fetchOrders(page);
-        } catch (error) {
-            console.error("Failed to delete order:", error);
-            showToast(error?.response?.data?.message || "Failed to delete order", "error");
-        }
+        const id = String(order?.id || order?._id || '').trim();
+        if (!id || !window.confirm(`Delete order #${id}? This cannot be undone.`)) return;
+        try { 
+            await adminApi.deleteOrder(id); 
+            toast.success(`Order #${id} deleted`); 
+            setOrders(p => p.filter(i => i.id !== order.id)); 
+        } catch (e) { toast.error(e?.response?.data?.message || 'Failed to delete order'); }
     };
 
-    useEffect(() => {
-        fetchOrders(1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pageSize, status]);
-
-    const safeOrders = useMemo(
-        () => (Array.isArray(orders) ? orders : []),
-        [orders]
-    );
+    useEffect(() => { fetchOrders(1); }, [pageSize, status]);
 
     const stats = useMemo(() => {
-        const totalEarnings = safeOrders.reduce((sum, o) => sum + o.amount, 0);
-        const activeOrders = safeOrders.filter(o =>
-            ['pending', 'confirmed', 'packed', 'out_for_delivery'].includes(o.status),
-        ).length;
-
+        const totalEarnings = orders.reduce((s, o) => s + o.amount, 0);
+        const active = orders.filter(o => ['pending','confirmed','packed','out_for_delivery'].includes(o.status)).length;
         return [
-            { label: 'Total Earnings', value: `₹${totalEarnings.toLocaleString('en-IN')}`, trend: '+12.5%', icon: IndianRupee, color: 'emerald' },
-            { label: 'Active Orders', value: activeOrders, trend: '+5', icon: ShoppingBag, color: 'blue' },
-            { label: 'Average Prep Time', value: '18m', trend: '-2m', icon: Clock, color: 'amber' },
-            { label: 'Delivery Rate', value: '98.2%', trend: '+0.4%', icon: CheckCircle2, color: 'fuchsia' },
+            { label: 'Total Revenue', value: `₹${totalEarnings.toLocaleString('en-IN')}`, icon: IndianRupee, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+            { label: 'Active Orders', value: active, icon: Package, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Avg. Prep Time', value: '18m', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Delivery Rate', value: '98.2%', icon: CheckCircle2, color: 'text-purple-600', bg: 'bg-purple-50' },
         ];
-    }, [safeOrders]);
+    }, [orders]);
 
-    const filteredOrders = useMemo(() => {
-        return safeOrders.filter(order => {
-            const orderId = String(order?.id || '').toLowerCase();
-            const customerName = String(order?.customer || '').toLowerCase();
-            const sellerName = String(order?.seller || '').toLowerCase();
-            const term = String(searchTerm || '').toLowerCase();
-            const matchesSearch =
-                orderId.includes(term) ||
-                customerName.includes(term) ||
-                sellerName.includes(term);
+    const filteredOrders = useMemo(() => orders.filter(o => {
+        const term = (searchTerm || '').toLowerCase();
+        return (String(o.id).toLowerCase().includes(term) || String(o.customer).toLowerCase().includes(term) || String(o.seller).toLowerCase().includes(term))
+            && adminRouteMatchesOrder(status, o);
+    }), [orders, searchTerm, status]);
 
-            const matchesStatus = adminRouteMatchesOrder(status, order);
+    const pageTitle = status === 'all' ? 'Order Management' : status.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
-            return matchesSearch && matchesStatus;
-        });
-    }, [safeOrders, searchTerm, status]);
-
-    const getStatusStyles = (status) => {
-        switch (status.toLowerCase()) {
-            case 'pending': return 'bg-amber-100 text-amber-600 border-amber-200';
-            case 'confirmed': return 'bg-blue-100 text-blue-600 border-blue-200';
-            case 'packed': return 'bg-indigo-100 text-indigo-600 border-indigo-200';
-            case 'out_for_delivery': return 'bg-purple-100 text-purple-600 border-purple-200';
-            case 'delivered': return 'bg-emerald-100 text-emerald-600 border-emerald-200';
-            case 'cancelled': return 'bg-rose-100 text-rose-600 border-rose-200';
-            case 'returned': return 'bg-slate-100 text-slate-600 border-slate-200';
-            default: return 'bg-gray-100 text-gray-600 border-gray-200';
-        }
+    const getStatusStyle = (s) => {
+        const map = {
+            pending: 'bg-amber-50 text-amber-700 border-amber-200',
+            confirmed: 'bg-blue-50 text-blue-700 border-blue-200',
+            packed: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            out_for_delivery: 'bg-purple-50 text-purple-700 border-purple-200',
+            delivered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            cancelled: 'bg-red-50 text-red-700 border-red-200'
+        };
+        return map[s.toLowerCase()] || 'bg-slate-50 text-slate-700 border-slate-200';
     };
-
-    const getStatusIcon = (status) => {
-        switch (status) {
-            case 'pending': return <Clock className="h-4 w-4" />;
-            case 'confirmed': return <CheckCircle2 className="h-4 w-4" />;
-            case 'packed': return <Package className="h-4 w-4" />;
-            case 'out_for_delivery': return <Truck className="h-4 w-4" />;
-            case 'delivered': return <CheckCircle2 className="h-4 w-4" />;
-            case 'cancelled': return <XCircle className="h-4 w-4" />;
-            default: return <Package className="h-4 w-4" />;
-        }
-    };
-
-    const handleExport = () => {
-        showToast('Exporting order data archive...', 'info');
-    };
-
-    const pageTitle = status === 'all' ? 'All Orders' : status.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
-            {/* Header Section */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-3">
-                        {pageTitle}
-                        <div className="p-2 bg-fuchsia-100 rounded-xl">
-                            <ShoppingBag className="h-5 w-5 text-fuchsia-600" />
-                        </div>
-                    </h1>
-                    <p className="ds-description mt-1">View and manage all orders.</p>
-                </div>
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={handleExport}
-                        className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm"
-                    >
-                        <Download className="h-4 w-4 text-sky-500" />
-                        EXPORT
-                    </button>
-                    <div className="h-10 w-px bg-slate-200 mx-1 hidden lg:block" />
-                    <button className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm">
-                        <Calendar className="h-4 w-4 text-emerald-500" />
-                        {dateRange}
-                    </button>
-                </div>
-            </div>
-
-            {/* Stats Overview */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {stats.map((stat, i) => (
-                    <Card key={i} className="p-5 border-none shadow-sm ring-1 ring-slate-100 bg-white group hover:ring-fuchsia-200 transition-all text-left">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className={cn("p-2 rounded-xl", `bg-${stat.color}-50`)}>
-                                <stat.icon className={cn("h-5 w-5", `text-${stat.color}-600`)} />
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Card */}
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center">
+                                <ShoppingBag className="w-6 h-6 text-white" />
                             </div>
-                            {stat.trend && (
-                                <Badge variant="success" className="bg-emerald-50 text-emerald-600 border-none font-bold text-[10px]">
-                                    {stat.trend}
-                                </Badge>
-                            )}
+                            <div>
+                                <h1 className="text-2xl font-bold text-slate-900">{pageTitle}</h1>
+                                <p className="text-xs text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Quick Commerce Logistics Control</p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
-                            <h3 className="text-2xl font-black text-slate-900">{stat.value}</h3>
+                        <div className="flex items-center gap-3">
+                            <button onClick={() => fetchOrders(page)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all">
+                                <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                            </button>
+                            <button className="flex items-center gap-2 px-4 py-2 text-slate-700 bg-white border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 shadow-sm transition-all">
+                                <Download className="w-4 h-4" /> Export
+                            </button>
                         </div>
-                    </Card>
-                ))}
-            </div>
-
-            {/* Orders Table Section */}
-            <Card className="border-none shadow-2xl ring-1 ring-slate-100/50 bg-white rounded-xl overflow-hidden">
-                <div className="p-6 border-b border-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="relative group flex-1 max-w-md">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-300 group-focus-within:text-fuchsia-500 transition-colors" />
-                        <input
-                            type="text"
-                            placeholder="Search by Order ID, Customer, or Shop..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-11 pr-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-semibold outline-none focus:ring-2 focus:ring-fuchsia-500/10 transition-all"
-                        />
                     </div>
-                    <div className="flex items-center gap-2">
-                        <button className="p-3 bg-slate-50 rounded-xl text-slate-400 hover:text-slate-600 transition-all">
-                            <Filter className="h-4 w-4" />
-                        </button>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+                        {stats.map((stat, i) => (
+                            <div key={i} className="p-5 bg-white rounded-xl border border-slate-100 shadow-sm hover:border-slate-200 transition-all group">
+                                <div className="flex items-center justify-between mb-3">
+                                    <div className={cn("p-2 rounded-lg", stat.bg)}>
+                                        <stat.icon className={cn("w-4 h-4", stat.color)} />
+                                    </div>
+                                    <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Live</span>
+                                </div>
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{stat.label}</p>
+                                <p className="text-xl font-bold text-slate-900">{stat.value}</p>
+                            </div>
+                        ))}
                     </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="bg-slate-50/50">
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Order Details</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Customer</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Seller</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Amount</th>
-                                <th className="px-4 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {isLoading ? (
+                {/* Orders Table Container */}
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Order Queue</h2>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 ring-1 ring-blue-100">{total} Total</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="relative group">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+                                <input 
+                                    type="text" 
+                                    placeholder="Order ID, Customer, Shop..." 
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium w-64 focus:w-80 transition-all focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500" 
+                                />
+                            </div>
+                            <button className="p-2 text-slate-400 hover:text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-all">
+                                <Filter className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-slate-50/50">
                                 <tr>
-                                    <td colSpan="6" className="px-4 py-20 text-center">
-                                        <div className="flex justify-center flex-col items-center gap-2">
-                                            <div className="h-8 w-8 border-4 border-fuchsia-600 border-t-transparent rounded-full animate-spin"></div>
-                                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Loading Orders...</p>
-                                        </div>
-                                    </td>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Order Detail</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Customer</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Seller</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Amount</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                                    <th className="px-6 py-4 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Actions</th>
                                 </tr>
-                            ) : filteredOrders.length > 0 ? filteredOrders.map((order) => (
-                                <tr
-                                    key={order.id}
-                                    className="group hover:bg-slate-50/30 transition-all cursor-pointer"
-                                    onClick={() => navigate(`/admin/quick-commerce/orders/view/${order.id}`)}
-                                >
-                                    <td className="px-4 py-5">
-                                        <div className="flex items-center gap-4">
-                                            <div className="p-3 bg-slate-50 rounded-2xl group-hover:bg-white group-hover:shadow-sm transition-all text-slate-400 group-hover:text-fuchsia-500 font-bold text-xs">
-                                                <Package className="h-5 w-5" />
-                                            </div>
-                                            <div>
-                                                <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                                                    #{order.id}
-                                                    <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-all text-slate-400" />
-                                                </h4>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <Badge
-                                                        variant={order.orderType === 'mixed' ? 'secondary' : 'outline'}
-                                                        className={cn(
-                                                            "text-[9px] font-bold py-0.5 uppercase",
-                                                            order.orderType === 'mixed'
-                                                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                                                : "border-slate-200 text-slate-400"
-                                                        )}
-                                                    >
-                                                        {order.orderType}
-                                                    </Badge>
-                                                    <Badge variant="outline" className="text-[9px] font-bold border-slate-200 text-slate-400 py-0.5">
-                                                        {order.items} {order.items > 1 ? 'Items' : 'Item'}
-                                                    </Badge>
-                                                    <span className="text-[10px] font-bold text-slate-300">•</span>
-                                                    <span className="text-[10px] font-bold text-slate-400">{order.date}</span>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {isLoading ? (
+                                    <tr>
+                                        <td colSpan={6} className="px-6 py-20 text-center">
+                                            <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-2" />
+                                            <p className="text-sm font-medium text-slate-400">Loading orders...</p>
+                                        </td>
+                                    </tr>
+                                ) : filteredOrders.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="px-6 py-20 text-center text-slate-400">No orders found</td>
+                                    </tr>
+                                ) : filteredOrders.map((order) => (
+                                    <tr key={order.id} className="hover:bg-slate-50/50 transition-all group">
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-10 w-10 rounded-lg bg-blue-50 flex items-center justify-center">
+                                                    <Package className="w-5 h-5 text-blue-500" />
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm font-bold text-slate-900">#{order.id}</p>
+                                                    <div className="flex items-center gap-2 mt-0.5">
+                                                        <Calendar className="w-3 h-3 text-slate-400" />
+                                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{order.date} • {order.time}</span>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-5">
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-2 w-2 rounded-full bg-blue-500" />
-                                            <span className="text-xs font-black text-slate-700">{order.customer}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-5">
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                                            <span className="text-xs font-black text-slate-700">{order.seller}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-5" onClick={(e) => e.stopPropagation()}>
-                                        <div className="relative inline-block w-40">
-                                            <select
-                                                value={order.status}
-                                                onChange={(e) => handleStatusUpdate(order._id, e.target.value)}
-                                                className={cn(
-                                                    "w-full text-[10px] pl-3 pr-8 py-2 rounded-xl font-black uppercase tracking-wider border appearance-none cursor-pointer focus:ring-2 focus:ring-offset-1 transition-all outline-none shadow-sm",
-                                                    getStatusStyles(order.status)
-                                                )}
-                                            >
-                                                <option value="pending">Pending</option>
-                                                <option value="confirmed">Confirmed</option>
-                                                <option value="packed">Packed</option>
-                                                <option value="out_for_delivery">Out for Delivery</option>
-                                                <option value="delivered">Delivered</option>
-                                                <option value="cancelled">Cancelled</option>
-                                            </select>
-                                            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none opacity-60" />
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-5 text-right">
-                                        <div className="flex flex-col items-end">
-                                            <span className="text-sm font-black text-slate-900">₹{order.amount.toLocaleString()}</span>
-                                            <span className="text-[10px] font-bold text-slate-400 mt-0.5">{order.payment}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-5 text-right">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    navigate(`/admin/quick-commerce/orders/view/${order.id}`);
-                                                }}
-                                                className="p-2.5 bg-slate-50 text-slate-400 hover:text-fuchsia-600 hover:bg-fuchsia-50 rounded-xl transition-all"
-                                            >
-                                                <Eye className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleDeleteOrder(order);
-                                                }}
-                                                className="p-2.5 bg-rose-50 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-xl transition-all"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            )) : (
-                                <tr>
-                                    <td colSpan="6" className="px-4 py-20 text-center">
-                                        <div className="flex flex-col items-center gap-4">
-                                            <div className="h-20 w-20 bg-slate-50 rounded-full flex items-center justify-center">
-                                                <Search className="h-10 w-10 text-slate-200" />
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <p className="text-sm font-bold text-slate-900">{order.customer}</p>
+                                            <div className="flex items-center gap-1.5 mt-0.5">
+                                                <MapPin className="w-3 h-3 text-slate-400" />
+                                                <span className="text-[10px] font-bold text-slate-400 uppercase">Primary Location</span>
                                             </div>
-                                            <div>
-                                                <h4 className="text-lg font-black text-slate-300 uppercase tracking-tight">No Orders Found</h4>
-                                                <p className="text-sm font-bold text-slate-300 mt-1">We couldn't find any orders matching your search.</p>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="px-3 py-1 bg-slate-100 rounded-lg inline-block">
+                                                <p className="text-[11px] font-bold text-slate-700">{order.seller}</p>
                                             </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-black text-slate-900">₹{order.amount.toLocaleString()}</span>
+                                                <span className="text-[9px] font-bold text-slate-400 uppercase mt-0.5">{order.items} Items • {order.payment}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={cn("px-2.5 py-1 rounded-full text-[10px] font-black uppercase border tracking-tighter", getStatusStyle(order.status))}>
+                                                {order.status.replace(/_/g, ' ')}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 text-right">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <button onClick={() => navigate(`/admin/orders/${order._id}`)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all" title="View Details">
+                                                    <Eye className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => handleDeleteOrder(order)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Delete">
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                                <button className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all">
+                                                    <MoreVertical className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
 
-                <div className="p-4 border-t border-slate-50">
-                    <Pagination
-                        page={page}
-                        totalPages={Math.ceil(total / pageSize) || 1}
-                        total={total}
-                        pageSize={pageSize}
-                        onPageChange={(p) => fetchOrders(p)}
-                        onPageSizeChange={(newSize) => {
-                            setPageSize(newSize);
-                            setPage(1);
-                        }}
-                        loading={isLoading}
-                    />
+                    <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/30 flex items-center justify-between">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">Showing {filteredOrders.length} of {total} records</p>
+                        <div className="flex items-center gap-2">
+                            <button 
+                                disabled={page <= 1} 
+                                onClick={() => { setPage(p => p - 1); fetchOrders(page - 1); }} 
+                                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 transition-all shadow-sm"
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <span className="text-xs font-bold text-slate-700 px-3">Page {page} of {Math.ceil(total / pageSize) || 1}</span>
+                            <button 
+                                disabled={page >= Math.ceil(total / pageSize)} 
+                                onClick={() => { setPage(p => p + 1); fetchOrders(page + 1); }} 
+                                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 transition-all shadow-sm"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
                 </div>
-            </Card>
+            </div>
         </div>
     );
 };

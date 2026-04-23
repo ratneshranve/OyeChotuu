@@ -77,9 +77,9 @@ import {
 } from "../utils/routes";
 
 const DEFAULT_CATEGORY_THEME = {
-  gradient: "linear-gradient(to bottom, #25D366, #4ADE80)",
-  shadow: "shadow-green-500/20",
-  accent: "text-[#1A1A1A]",
+  gradient: "linear-gradient(to bottom, #FF6600, #FF9F1C)",
+  shadow: "shadow-orange-500/20",
+  accent: "text-orange-900",
 };
 
 const CATEGORY_METADATA = {
@@ -175,7 +175,7 @@ const ALL_CATEGORY = {
   name: "All",
   icon: HomeIcon,
   theme: DEFAULT_CATEGORY_THEME,
-  headerColor: "#065f46",
+  headerColor: "#FF6600",
   banner: {
     title: "HOUSEFULL",
     subtitle: "SALE",

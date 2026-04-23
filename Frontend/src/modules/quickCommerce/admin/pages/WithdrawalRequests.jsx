@@ -1,38 +1,23 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
-import Modal from '@shared/components/ui/Modal';
 import {
-    Banknote,
-    Clock,
-    CheckCircle2,
-    XCircle,
-    Search,
-    Filter,
-    ChevronRight,
-    Building2,
-    Truck,
-    ArrowUpRight,
-    CreditCard,
-    MoreVertical,
-    Download,
-    Eye,
-    CheckCircle,
-    FileText,
-    AlertCircle,
-    RotateCw
+    Banknote, Clock, CheckCircle2, XCircle, Search, Filter,
+    ChevronRight, Building2, Truck, ArrowUpRight, CreditCard,
+    MoreVertical, Download, Eye, CheckCircle, FileText,
+    AlertCircle, RotateCw, Wallet, ChevronLeft, LayoutGrid,
+    Landmark, ArrowDownLeft, ExternalLink, X, Loader2, Info,
+    History, Zap, ShieldCheck, UserCircle2, ArrowRightCircle,
+    Banknote as CashIcon, Smartphone, Share2, Sparkles, Activity,
+    Landmark as BankIcon, ArrowRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
-import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from "../services/adminApi";
 import { toast } from "sonner";
+import Pagination from '@shared/components/ui/Pagination';
 
 const WithdrawalRequests = () => {
     const [activeTab, setActiveTab] = useState('sellers');
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
-    const [selectedRequest, setSelectedRequest] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionModal, setActionModal] = useState({ isOpen: false, type: null, request: null });
 
@@ -48,8 +33,8 @@ const WithdrawalRequests = () => {
         try {
             setLoading(true);
             const [sellerRes, deliveryRes] = await Promise.all([
-                adminApi.getSellerWithdrawals({ page: sellerPageNum, limit: pageSize }).catch(err => ({ data: { success: false, result: {} } })),
-                adminApi.getDeliveryWithdrawals({ page: deliveryPageNum, limit: pageSize }).catch(err => ({ data: { success: false, result: {} } }))
+                adminApi.getSellerWithdrawals({ page: sellerPageNum, limit: pageSize }).catch(() => ({ data: { success: false, result: {} } })),
+                adminApi.getDeliveryWithdrawals({ page: deliveryPageNum, limit: pageSize }).catch(() => ({ data: { success: false, result: {} } }))
             ]);
 
             if (sellerRes.data.success) {
@@ -66,60 +51,31 @@ const WithdrawalRequests = () => {
                 setDeliveryTotal(typeof payload.total === 'number' ? payload.total : items.length);
                 setDeliveryPage(typeof payload.page === 'number' ? payload.page : deliveryPageNum);
             }
-        } catch (error) {
-            console.error("Fetch error:", error);
-            toast.error("Failed to fetch requests");
-        } finally {
-            setLoading(false);
-        }
+        } catch (error) { toast.error("Failed to hydrate settlement ledger"); }
+        finally { setLoading(false); }
     };
 
-    useEffect(() => {
-        fetchData(sellerPage, deliveryPage);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pageSize]);
-
-    const fetchSellerPage = (p) => {
-        fetchData(p, deliveryPage);
-        setSellerPage(p);
-    };
-    const fetchDeliveryPage = (p) => {
-        fetchData(sellerPage, p);
-        setDeliveryPage(p);
-    };
+    useEffect(() => { fetchData(sellerPage, deliveryPage); }, [pageSize]);
 
     const stats = useMemo(() => {
         const sData = Array.isArray(sellerRequests) ? sellerRequests : [];
         const dData = Array.isArray(deliveryRequests) ? deliveryRequests : [];
-
-        return {
-            sellers: {
-                pending: sData.filter(r => r.status === 'Pending' || r.status === 'Processing').length,
-                amount: Math.abs(sData.filter(r => r.status === 'Pending' || r.status === 'Processing').reduce((acc, r) => acc + (Number(r.amount) || 0), 0)),
-                processed: sData.filter(r => r.status === 'Settled').length
-            },
-            delivery: {
-                pending: dData.filter(r => r.status === 'Pending' || r.status === 'Processing').length,
-                amount: Math.abs(dData.filter(r => r.status === 'Pending' || r.status === 'Processing').reduce((acc, r) => acc + (Number(r.amount) || 0), 0)),
-                processed: dData.filter(r => r.status === 'Settled').length
-            }
-        };
+        return [
+            { label: 'Pending Queue', value: sData.filter(r => r.status === 'Pending' || r.status === 'Processing').length + dData.filter(r => r.status === 'Pending' || r.status === 'Processing').length, icon: Clock, color: 'text-orange-600', bg: 'bg-orange-50' },
+            { label: 'Treasury Load', value: `₹${(Math.abs(sData.filter(r => r.status === 'Pending' || r.status === 'Processing').reduce((acc, r) => acc + (Number(r.amount) || 0), 0)) + Math.abs(dData.filter(r => r.status === 'Pending' || r.status === 'Processing').reduce((acc, r) => acc + (Number(r.amount) || 0), 0))).toLocaleString()}`, icon: Banknote, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Settled Today', value: sData.filter(r => r.status === 'Settled').length + dData.filter(r => r.status === 'Settled').length, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+        ];
     }, [sellerRequests, deliveryRequests]);
 
     const currentData = useMemo(() => {
         const data = activeTab === 'sellers' ? (sellerRequests || []) : (deliveryRequests || []);
         return data.filter(r => {
             const name = r.user?.shopName || r.user?.name || "";
-            const matchesSearch = name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                r._id?.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchesSearch = name.toLowerCase().includes(searchTerm.toLowerCase()) || r._id?.toLowerCase().includes(searchTerm.toLowerCase());
             const matchesStatus = filterStatus === 'all' || r.status?.toLowerCase() === filterStatus.toLowerCase();
             return matchesSearch && matchesStatus;
         });
     }, [activeTab, sellerRequests, deliveryRequests, searchTerm, filterStatus]);
-
-    const handleAction = (type, request) => {
-        setActionModal({ isOpen: true, type, request });
-    };
 
     const confirmAction = async () => {
         try {
@@ -127,345 +83,216 @@ const WithdrawalRequests = () => {
             const status = actionModal.type === 'approve' ? 'Settled' : 'Failed';
             const res = await adminApi.updateWithdrawalStatus(actionModal.request._id, { status });
             if (res.data.success) {
-                toast.success(`Request ${status} successfully`);
+                toast.success(`Treasury Protocol: ${status} successfully`);
                 fetchData(sellerPage, deliveryPage);
                 setActionModal({ isOpen: false, type: null, request: null });
             }
-        } catch (error) {
-            toast.error("Action failed");
-        } finally {
-            setLoading(false);
-        }
+        } catch (error) { toast.error("Treasury synchronization failed"); }
+        finally { setLoading(false); }
     };
 
-    return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {/* Header Section */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-1">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-3">
-                        Withdrawal Requests
-                        <Badge variant="primary" className="text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider">Financial Hub</Badge>
-                    </h1>
-                    <p className="ds-description mt-1">Review and process fund disbursement requests from sellers and delivery partners.</p>
-                </div>
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => fetchData(sellerPage, deliveryPage)}
-                        className="p-2.5 bg-white ring-1 ring-slate-200 text-slate-600 rounded-2xl hover:bg-slate-50 transition-all shadow-sm"
-                    >
-                        <RotateCw className={cn("h-4 w-4", loading && "animate-spin")} />
-                    </button>
-                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white ring-1 ring-slate-200 text-slate-600 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm">
-                        <Download className="h-4 w-4" />
-                        EXPORT ALL
-                    </button>
-                </div>
-            </div>
+    const totalCurrentPages = Math.ceil((activeTab === 'sellers' ? sellerTotal : deliveryTotal) / pageSize) || 1;
+    const currentPageNum = activeTab === 'sellers' ? sellerPage : deliveryPage;
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {[
-                    { label: 'Total Pending', value: stats.sellers.pending + stats.delivery.pending, icon: Clock, color: 'amber', bg: 'bg-amber-50', iconColor: 'text-amber-500' },
-                    { label: 'Pending Volume', value: `₹${(stats.sellers.amount + stats.delivery.amount).toLocaleString()}`, icon: Banknote, color: 'blue', bg: 'bg-blue-50', iconColor: 'text-blue-500' },
-                    { label: 'Settled Today', value: stats.sellers.processed + stats.delivery.processed, icon: CheckCircle2, color: 'emerald', bg: 'bg-emerald-50', iconColor: 'text-emerald-500' },
-                ].map((stat, i) => (
-                    <Card key={i} className="p-6 border-none shadow-sm ring-1 ring-slate-100 bg-white">
+    return (
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Section */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                         <div className="flex items-center gap-4">
-                            <div className={cn("p-3 rounded-2xl", stat.bg)}>
-                                <stat.icon className={cn("h-6 w-6", stat.iconColor)} />
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                                <Landmark className="w-6 h-6 text-white" />
                             </div>
                             <div>
-                                <p className="ds-label mb-1">{stat.label}</p>
-                                <h3 className="ds-stat-medium">{stat.value}</h3>
+                                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Treasury Settlements</h1>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Merchant & Fleet Network Payout Orchestrator</p>
                             </div>
                         </div>
-                    </Card>
-                ))}
-            </div>
-
-            {/* Main Interface Tab Structure */}
-            <div className="space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex bg-slate-100 p-1.5 rounded-2xl w-fit">
-                        <button
-                            onClick={() => setActiveTab('sellers')}
-                            className={cn(
-                                "flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all",
-                                activeTab === 'sellers' ? "bg-white text-slate-900 shadow-md" : "text-slate-500 hover:text-slate-700"
-                            )}
-                        >
-                            <Building2 className="h-4 w-4" />
-                            SELLER REQUESTS
-                            <span className={cn(
-                                "ml-1 px-2 py-0.5 rounded-full text-[10px]",
-                                activeTab === 'sellers' ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-600"
-                            )}>{sellerRequests.length}</span>
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('delivery')}
-                            className={cn(
-                                "flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all",
-                                activeTab === 'delivery' ? "bg-white text-slate-900 shadow-md" : "text-slate-500 hover:text-slate-700"
-                            )}
-                        >
-                            <Truck className="h-4 w-4" />
-                            DELIVERY PARTNERS
-                            <span className={cn(
-                                "ml-1 px-2 py-0.5 rounded-full text-[10px]",
-                                activeTab === 'delivery' ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-600"
-                            )}>{deliveryRequests.length}</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <button onClick={() => fetchData(sellerPage, deliveryPage)} className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-slate-100">
+                                <RotateCw className={cn("w-5 h-5", loading && "animate-spin")} />
+                            </button>
+                            <button className="flex items-center gap-2 px-8 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all">
+                                <Download className="w-4 h-4 text-orange-400" /> Export Ledger
+                            </button>
+                        </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <div className="relative group">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-colors" />
-                            <input
-                                type="text"
-                                placeholder="Search by ID or Name..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 pr-4 py-2.5 bg-white ring-1 ring-slate-200 rounded-2xl text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/10 w-64 transition-all"
-                            />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10 pt-10 border-t border-slate-50">
+                        {stats.map((stat, i) => (
+                            <div key={i} className="p-6 bg-slate-50/50 rounded-[2rem] border border-slate-100 group hover:border-blue-200 transition-all relative overflow-hidden">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shadow-sm", stat.bg)}>
+                                        <stat.icon className={cn("w-5 h-5", stat.color)} />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg border border-slate-100">
+                                        <div className="w-1 h-1 rounded-full bg-blue-500 animate-pulse" />
+                                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Live Ledger</span>
+                                    </div>
+                                </div>
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
+                                <p className="text-2xl font-black text-slate-900 tracking-tighter">{stat.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Sub-Header & Tabs */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex p-1 bg-slate-100 rounded-xl w-fit">
+                            <button onClick={() => setActiveTab('sellers')} className={cn("px-8 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all", activeTab === 'sellers' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}>Merchant Hub ({sellerTotal})</button>
+                            <button onClick={() => setActiveTab('delivery')} className={cn("px-8 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all", activeTab === 'delivery' ? "bg-white text-purple-600 shadow-sm" : "text-slate-400 hover:text-slate-600")}>Fleet Network ({deliveryTotal})</button>
                         </div>
-                        <div className="flex bg-slate-100 p-1 rounded-xl">
-                            {['all', 'pending', 'settled'].map((status) => (
-                                <button
-                                    key={status}
-                                    onClick={() => setFilterStatus(status)}
-                                    className={cn(
-                                        "px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-tight transition-all",
-                                        filterStatus === status ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
-                                    )}
-                                >
-                                    {status}
-                                </button>
-                            ))}
+                        <div className="flex flex-wrap items-center gap-4 flex-1 max-w-2xl">
+                            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-[10px] font-black uppercase tracking-widest outline-none text-slate-600 cursor-pointer min-w-[160px]">
+                                <option value="all">Global Status</option><option value="pending">Pending</option><option value="settled">Settled</option><option value="failed">Rejected</option>
+                            </select>
+                            <div className="relative group w-full flex-1">
+                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-blue-500 transition-colors" />
+                                <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Filter by entity name or settlement ID..." className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all" />
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Content Area */}
-                <Card className="border-none shadow-2xl ring-1 ring-slate-100 overflow-hidden bg-white rounded-xl">
+                {/* Settlement Matrix */}
+                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-50/50 border-b border-slate-100">
-                                    <th className="ds-table-header-cell pl-8">Requester Details</th>
-                                    <th className="ds-table-header-cell">Transaction ID</th>
-                                    <th className="ds-table-header-cell text-center">Amount Requested</th>
-                                    <th className="ds-table-header-cell">Gateway Status</th>
-                                    <th className="ds-table-header-cell text-right pr-8">Actions</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Identity Node</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Protocol Amount</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Treasury Target</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Status</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
-                                {currentData.map((req, i) => (
-                                    <tr key={req._id} className="group hover:bg-slate-50/30 transition-all">
-                                        <td className="px-6 py-5 pl-8">
+                                {loading ? (
+                                    <tr><td colSpan={5} className="py-24 text-center"><Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" /><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4">Syncing Treasury Ledger</p></td></tr>
+                                ) : currentData.length === 0 ? (
+                                    <tr><td colSpan={5} className="py-24 text-center opacity-20"><Banknote className="w-12 h-12 mx-auto mb-4" /><p className="text-[10px] font-black uppercase tracking-widest">No settlement requests found</p></td></tr>
+                                ) : currentData.map((request) => (
+                                    <tr key={request._id} className="group hover:bg-slate-50/50 transition-colors">
+                                        <td className="px-8 py-6">
                                             <div className="flex items-center gap-4">
-                                                <div className={cn(
-                                                    "h-12 w-12 rounded-2xl flex items-center justify-center shadow-inner",
-                                                    activeTab === 'sellers' ? "bg-indigo-50 text-indigo-600" : "bg-emerald-50 text-emerald-600"
-                                                )}>
-                                                    {activeTab === 'sellers' ? <Building2 className="h-6 w-6" /> : <Truck className="h-6 w-6" />}
+                                                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-100 flex items-center justify-center shrink-0 shadow-sm group-hover:border-blue-200 transition-all">
+                                                    <UserCircle2 className="w-7 h-7 text-slate-200" />
                                                 </div>
-                                                <div>
-                                                    <p className="text-sm font-bold text-slate-900 group-hover:text-primary transition-colors cursor-pointer" onClick={() => setSelectedRequest(req)}>
-                                                        {req.user?.shopName || req.user?.name || "Unknown"}
-                                                    </p>
-                                                    <div className="flex items-center gap-2 mt-1">
-                                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{req.user?.phone}</span>
-                                                        <span className="h-1 w-1 rounded-full bg-slate-300" />
-                                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{new Date(req.createdAt).toLocaleDateString()}</span>
-                                                    </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-sm font-black text-slate-900 tracking-tighter uppercase">{request.user?.shopName || request.user?.name || "Unknown Entity"}</span>
+                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter mt-0.5">ID: #{request._id?.slice(-8)}</span>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-5">
-                                            <span className="text-[10px] font-mono font-bold text-slate-500">{req.reference || req._id}</span>
+                                        <td className="px-8 py-6">
+                                            <div className="flex flex-col">
+                                                <span className="text-base font-black text-slate-900 tracking-tighter">₹{Math.abs(Number(request.amount)).toLocaleString()}</span>
+                                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">Settlement Payload</span>
+                                            </div>
                                         </td>
-                                        <td className="px-6 py-5 text-center">
-                                            <p className="text-sm font-black text-slate-900">₹{Math.abs(req.amount).toLocaleString()}</p>
+                                        <td className="px-8 py-6">
+                                            <div className="flex flex-col">
+                                                <div className="flex items-center gap-2">
+                                                    <BankIcon className="w-3.5 h-3.5 text-slate-400" />
+                                                    <span className="text-[10px] font-black text-slate-700 uppercase tracking-widest">{request.user?.bankDetails?.bankName || "No Bank Bound"}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <CreditCard className="w-3.5 h-3.5 text-slate-300" />
+                                                    <span className="text-[10px] font-bold text-slate-400 tracking-tighter">**** {request.user?.bankDetails?.accountNumber?.slice(-4) || 'XXXX'}</span>
+                                                </div>
+                                            </div>
                                         </td>
-                                        <td className="px-6 py-5">
-                                            <Badge
-                                                variant={req.status === 'Pending' ? 'warning' : req.status === 'Settled' ? 'success' : req.status === 'Processing' ? 'primary' : 'danger'}
-                                                className="text-[9px] font-black px-3 py-1 uppercase tracking-wider"
-                                            >
-                                                {req.status}
-                                            </Badge>
+                                        <td className="px-8 py-6">
+                                            <div className="flex justify-center">
+                                                <span className={cn(
+                                                    "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5",
+                                                    request.status === 'Settled' ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : 
+                                                    request.status === 'Pending' ? "bg-orange-50 text-orange-600 border border-orange-100" : "bg-rose-50 text-rose-600 border border-rose-100"
+                                                )}>
+                                                    <div className={cn("w-1 h-1 rounded-full", request.status === 'Settled' ? "bg-emerald-500" : request.status === 'Pending' ? "bg-orange-500 animate-pulse" : "bg-rose-500")} />
+                                                    {request.status}
+                                                </span>
+                                            </div>
                                         </td>
-                                        <td className="px-6 py-5 text-right pr-8">
-                                            <div className="flex items-center justify-end gap-2">
-                                                {req.status === 'Pending' && (
-                                                    <>
-                                                        <button
-                                                            onClick={() => handleAction('approve', req)}
-                                                            className="p-2 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-500 hover:text-white transition-all active:scale-90"
-                                                        >
-                                                            <CheckCircle className="h-4 w-4" />
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleAction('reject', req)}
-                                                            className="p-2 bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-500 hover:text-white transition-all active:scale-90"
-                                                        >
-                                                            <XCircle className="h-4 w-4" />
-                                                        </button>
-                                                    </>
+                                        <td className="px-8 py-6 text-right">
+                                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                {request.status === 'Pending' && (
+                                                    <button onClick={() => setActionModal({ isOpen: true, type: 'approve', request })} className="px-6 py-3 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                                                        <ShieldCheck className="w-3.5 h-3.5" /> Settle Payout
+                                                    </button>
                                                 )}
-                                                <button
-                                                    onClick={() => setSelectedRequest(req)}
-                                                    className="p-2 bg-slate-50 text-slate-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all active:scale-90"
-                                                >
-                                                    <Eye className="h-4 w-4" />
+                                                <button className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:border-blue-100 rounded-xl transition-all shadow-sm">
+                                                    <ArrowRightCircle className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         </td>
                                     </tr>
                                 ))}
-                                {currentData.length === 0 && (
-                                    <tr>
-                                        <td colSpan="5" className="px-6 py-20 text-center">
-                                            <div className="flex flex-col items-center">
-                                                <div className="p-4 bg-slate-50 rounded-full mb-4">
-                                                    <FileText className="h-8 w-8 text-slate-200" />
-                                                </div>
-                                                <p className="text-slate-400 font-bold text-sm">No withdrawal requests found for this category.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
                             </tbody>
                         </table>
                     </div>
-                    <div className="px-6 py-3 border-t border-slate-100">
-                        <Pagination
-                            page={activeTab === 'sellers' ? sellerPage : deliveryPage}
-                            totalPages={Math.ceil((activeTab === 'sellers' ? sellerTotal : deliveryTotal) / pageSize) || 1}
-                            total={activeTab === 'sellers' ? sellerTotal : deliveryTotal}
-                            pageSize={pageSize}
-                            onPageChange={activeTab === 'sellers' ? fetchSellerPage : fetchDeliveryPage}
-                            onPageSizeChange={(newSize) => {
-                                setPageSize(newSize);
-                                setSellerPage(1);
-                                setDeliveryPage(1);
-                            }}
-                            loading={loading}
-                        />
+                </div>
+
+                {/* Pagination */}
+                <div className="flex justify-center mt-6">
+                    <Pagination 
+                        page={currentPageNum} totalPages={totalCurrentPages} total={activeTab === 'sellers' ? sellerTotal : deliveryTotal} pageSize={pageSize}
+                        onPageChange={(p) => activeTab === 'sellers' ? fetchData(p, deliveryPage) : fetchData(sellerPage, p)}
+                        onPageSizeChange={setPageSize} loading={loading}
+                    />
+                </div>
+
+                {/* Treasury Insight */}
+                <div className="bg-slate-900 rounded-[2.5rem] p-8 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-110 transition-transform duration-1000">
+                        <Sparkles className="w-64 h-64 text-white" />
                     </div>
-                </Card>
-            </div>
-
-            {/* Request Detail Modal */}
-            <Modal
-                isOpen={!!selectedRequest}
-                onClose={() => setSelectedRequest(null)}
-                title="Withdrawal Intel"
-                size="md"
-            >
-                {selectedRequest && (
-                    <div className="ds-section-spacing">
-                        <div className="flex items-center gap-6 p-6 bg-slate-50 rounded-xl border border-slate-100">
-                            <div className={cn(
-                                "h-20 w-20 rounded-xl flex items-center justify-center shadow-xl",
-                                activeTab === 'sellers' ? "bg-indigo-600 text-white" : "bg-emerald-600 text-white"
-                            )}>
-                                {activeTab === 'sellers' ? <Building2 className="h-10 w-10" /> : <Truck className="h-10 w-10" />}
-                            </div>
-                            <div>
-                                <h3 className="text-2xl font-black text-slate-900 tracking-tight">{selectedRequest.user?.shopName || selectedRequest.user?.name || "Unknown"}</h3>
-                                <p className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">{selectedRequest._id}</p>
-                                <div className="flex items-center gap-2 mt-3">
-                                    <Badge variant={selectedRequest.status === 'Pending' ? 'warning' : 'success'}>
-                                        {selectedRequest.status.toUpperCase()}
-                                    </Badge>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase">Requested on {new Date(selectedRequest.createdAt).toLocaleString()}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4">
-                            <Card className="p-5 border-none bg-slate-50 ring-1 ring-slate-100 rounded-xl">
-                                <p className="ds-label mb-2">Request Amount</p>
-                                <h4 className="text-2xl font-black text-slate-900">₹{Math.abs(selectedRequest.amount).toLocaleString()}</h4>
-                                <p className="text-[10px] font-semibold text-slate-400 mt-1">Reference: {selectedRequest.reference}</p>
-                            </Card>
-                        </div>
-
-                        <div className="flex gap-3 pt-2">
-                            {selectedRequest.status === 'Pending' ? (
-                                <>
-                                    <button
-                                        onClick={() => { setSelectedRequest(null); handleAction('approve', selectedRequest); }}
-                                        className="flex-1 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-[11px] uppercase tracking-widest shadow-xl shadow-indigo-200 transition-all active:scale-[0.98]"
-                                    >
-                                        Authorize Transfer
-                                    </button>
-                                    <button
-                                        onClick={() => { setSelectedRequest(null); handleAction('reject', selectedRequest); }}
-                                        className="flex-1 py-4 bg-white ring-1 ring-slate-200 text-slate-600 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-slate-50 transition-all"
-                                    >
-                                        Deny Request
-                                    </button>
-                                </>
-                            ) : (
-                                <button
-                                    onClick={() => setSelectedRequest(null)}
-                                    className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-[11px] uppercase tracking-widest"
-                                >
-                                    Close Intelligence
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </Modal>
-
-            {/* Action Confirmation Modal */}
-            <Modal
-                isOpen={actionModal.isOpen}
-                onClose={() => !loading && setActionModal({ isOpen: false, type: null, request: null })}
-                title="Confirm Financial Action"
-                size="sm"
-            >
-                {actionModal.request && (
-                    <div className="text-center space-y-6">
-                        <div className={cn(
-                            "h-16 w-16 rounded-xl flex items-center justify-center mx-auto",
-                            actionModal.type === 'approve' ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
-                        )}>
-                            {actionModal.type === 'approve' ? <CheckCircle className="h-8 w-8" /> : <XCircle className="h-8 w-8" />}
-                        </div>
+                    <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
                         <div>
-                            <h3 className="text-xl font-black text-slate-900">Are you sure?</h3>
-                            <p className="text-sm font-medium text-slate-500 mt-2 px-6">
-                                You are about to {actionModal.type === 'approve' ? 'approve' : 'reject'} the withdrawal request for <b className="text-slate-900">₹{Math.abs(actionModal.request.amount).toLocaleString()}</b>.
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2 bg-orange-500/20 rounded-xl">
+                                    <Activity className="w-5 h-5 text-orange-400" />
+                                </div>
+                                <h4 className="text-lg font-black text-white uppercase tracking-tight">Treasury Integrity Protocol</h4>
+                            </div>
+                            <p className="text-sm font-medium text-slate-400 max-w-xl leading-relaxed">
+                                All payouts are subject to identity verification and ledger synchronization. Ensure merchant bank bound identifiers are verified before protocol commitment.
                             </p>
                         </div>
-                        <div className="space-y-3">
-                            <button
-                                onClick={confirmAction}
-                                disabled={loading}
-                                className={cn(
-                                    "w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all shadow-xl flex items-center justify-center gap-2",
-                                    actionModal.type === 'approve' ? "bg-emerald-500 text-white shadow-emerald-200" : "bg-rose-500 text-white shadow-rose-200"
-                                )}
-                            >
-                                {loading && <RotateCw className="h-4 w-4 animate-spin" />}
-                                {loading ? 'PROCESSING...' : `YES, ${actionModal.type.toUpperCase()}`}
-                            </button>
-                            <button
-                                onClick={() => setActionModal({ isOpen: false, type: null, request: null })}
-                                disabled={loading}
-                                className="w-full py-4 bg-slate-50 text-slate-400 font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-slate-100 transition-all"
-                            >
-                                CANCEL
+                        <button className="px-8 py-4 bg-white text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-3">
+                            Audit Global Ledger <ArrowRightCircle className="w-4 h-4" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Action Modal */}
+            {actionModal.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-10 flex flex-col items-center text-center bg-slate-50/50 border-b border-slate-100">
+                            <div className={cn("w-20 h-20 rounded-[2rem] flex items-center justify-center mb-6 shadow-xl", actionModal.type === 'approve' ? "bg-emerald-500 shadow-emerald-100 text-white" : "bg-rose-500 shadow-rose-100 text-white")}>
+                                {actionModal.type === 'approve' ? <ShieldCheck className="w-10 h-10" /> : <AlertCircle className="w-10 h-10" />}
+                            </div>
+                            <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Treasury Commitment</h3>
+                            <p className="text-sm font-medium text-slate-600 mt-6 leading-relaxed px-4">
+                                You are about to <span className={cn("font-black uppercase", actionModal.type === 'approve' ? "text-emerald-600" : "text-rose-600")}>{actionModal.type === 'approve' ? 'Verify & Settle' : 'Reject & Void'}</span> a payout request of <span className="font-black text-slate-900">₹{Math.abs(Number(actionModal.request.amount)).toLocaleString()}</span> for <span className="font-black text-slate-900 uppercase">{actionModal.request.user?.shopName || actionModal.request.user?.name}</span>.
+                            </p>
+                        </div>
+                        <div className="p-8 flex gap-4 bg-white">
+                            <button onClick={() => setActionModal({ isOpen: false, type: null, request: null })} className="flex-1 py-4 bg-slate-50 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button onClick={confirmAction} className={cn("flex-[2] py-4 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl transition-all active:scale-95", actionModal.type === 'approve' ? "bg-slate-900 shadow-slate-200" : "bg-rose-600 shadow-rose-100")}>
+                                {actionModal.type === 'approve' ? 'Commit Settlement' : 'Reject Node'}
                             </button>
                         </div>
                     </div>
-                )}
-            </Modal>
+                </div>
+            )}
         </div>
     );
 };

@@ -2,9 +2,62 @@
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
+// Helper to sanitize values
 const sanitize = (value) => String(value || "").trim().replace(/^['"]|['"]$/g, "");
+
+// Read config from URL parameters synchronously to satisfy browser requirements for early event listener registration
+const urlParams = new URL(self.location.href).searchParams;
+const config = {
+  apiKey: sanitize(urlParams.get("apiKey")),
+  authDomain: sanitize(urlParams.get("authDomain")),
+  projectId: sanitize(urlParams.get("projectId")),
+  appId: sanitize(urlParams.get("appId")),
+  messagingSenderId: sanitize(urlParams.get("messagingSenderId")),
+  storageBucket: sanitize(urlParams.get("storageBucket")),
+};
+
 const PUSH_DEBUG_PREFIX = "[push-sw]";
 const pushDebugLog = () => {};
+
+// Initialize Firebase immediately at the top level
+if (config.apiKey && config.projectId && config.appId && config.messagingSenderId) {
+  firebase.initializeApp(config);
+  const messaging = firebase.messaging();
+
+  // Register background message handler early
+  messaging.onBackgroundMessage(async (payload) => {
+    pushDebugLog(PUSH_DEBUG_PREFIX, "Received Firebase background message", { payload });
+    
+    const visibleClient = await hasVisibleClientForTarget(payload);
+    
+    if (!visibleClient) {
+      const title = payload?.notification?.title || payload?.data?.title || "New Notification";
+      const body = payload?.notification?.body || payload?.data?.body || "";
+      const image =
+        payload?.notification?.image ||
+        payload?.data?.image ||
+        payload?.data?.imageUrl ||
+        undefined;
+      const notificationKey = getNotificationKey(payload);
+      
+      self.registration.showNotification(title, {
+        body,
+        icon: "/favicon.ico",
+        image,
+        tag: notificationKey,
+        renotify: false,
+        silent: false,
+        requireInteraction: false,
+        vibrate: [200, 100, 200, 100, 300],
+        data: payload?.data || {},
+      });
+    }
+
+    await notifyOpenClients(payload);
+  });
+}
+
+// Rest of the utility functions
 const getNotificationKey = (payload) =>
   payload?.data?.notificationId ||
   payload?.data?.messageId ||
@@ -17,7 +70,6 @@ const getNotificationKey = (payload) =>
   ].join("::");
 
 async function notifyOpenClients(payload) {
-  pushDebugLog(PUSH_DEBUG_PREFIX, "Broadcasting push to open clients", { payload });
   const windowClients = await clients.matchAll({ type: "window", includeUncontrolled: true });
   windowClients.forEach((client) => {
     client.postMessage({
@@ -60,111 +112,15 @@ async function hasVisibleClientForTarget(payload = {}) {
       return false;
     }
   });
-  pushDebugLog(PUSH_DEBUG_PREFIX, "Visible client check", {
-    count: windowClients.length,
-    targetPath,
-    targetRoot,
-    hasVisibleClient: Boolean(visibleClient),
-    clients: windowClients.map((client) => ({
-      url: client.url,
-      visibilityState: client.visibilityState,
-      focused: client.focused,
-    })),
-  });
   return Boolean(visibleClient);
 }
 
-async function loadFirebaseWebConfig() {
-  const candidates = [
-    "/firebase-web-config.json",
-    "/api/v1/food/public/env",
-  ];
-  for (const url of candidates) {
-    try {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) continue;
-      const json = await response.json();
-      const data = url.endsWith(".json") ? (json || {}) : ((json && json.data) || {});
-      const config = {
-        apiKey: sanitize(data.VITE_FIREBASE_API_KEY || data.FIREBASE_API_KEY),
-        authDomain: sanitize(data.VITE_FIREBASE_AUTH_DOMAIN || data.FIREBASE_AUTH_DOMAIN),
-        projectId: sanitize(data.VITE_FIREBASE_PROJECT_ID || data.FIREBASE_PROJECT_ID),
-        appId: sanitize(data.VITE_FIREBASE_APP_ID || data.FIREBASE_APP_ID),
-        messagingSenderId: sanitize(data.VITE_FIREBASE_MESSAGING_SENDER_ID || data.FIREBASE_MESSAGING_SENDER_ID),
-        storageBucket: sanitize(data.VITE_FIREBASE_STORAGE_BUCKET || data.FIREBASE_STORAGE_BUCKET),
-        measurementId: sanitize(data.VITE_FIREBASE_MEASUREMENT_ID || data.FIREBASE_MEASUREMENT_ID),
-      };
-
-      if (config.apiKey && config.projectId && config.appId && config.messagingSenderId) {
-        pushDebugLog(PUSH_DEBUG_PREFIX, "Loaded Firebase web config");
-        return config;
-      }
-    } catch {
-      // try next candidate
-    }
-  }
-
-  return null;
-}
-
-(async () => {
-  const config = await loadFirebaseWebConfig();
-  if (!config || !config.apiKey || !config.projectId || !config.appId || !config.messagingSenderId) {
-    return;
-  }
-
-  firebase.initializeApp(config);
-  pushDebugLog(PUSH_DEBUG_PREFIX, "Firebase messaging service worker initialized");
-  const messaging = firebase.messaging();
-
-  messaging.onBackgroundMessage(async (payload) => {
-    pushDebugLog(PUSH_DEBUG_PREFIX, "Received Firebase background message", { payload });
-    
-    const visibleClient = await hasVisibleClientForTarget(payload);
-    
-    if (!visibleClient) {
-      const title = payload?.notification?.title || payload?.data?.title || "New Notification";
-      const body = payload?.notification?.body || payload?.data?.body || "";
-      const image =
-        payload?.notification?.image ||
-        payload?.data?.image ||
-        payload?.data?.imageUrl ||
-        undefined;
-      const notificationKey = getNotificationKey(payload);
-      
-      pushDebugLog(PUSH_DEBUG_PREFIX, "Showing service worker notification", {
-        title,
-        body,
-        image,
-        notificationKey,
-      });
-  
-      self.registration.showNotification(title, {
-        body,
-        icon: "/favicon.ico",
-        image,
-        tag: notificationKey,
-        renotify: false,
-        silent: false,
-        requireInteraction: false,
-        vibrate: [200, 100, 200, 100, 300],
-        data: payload?.data || {},
-      });
-    }
-
-    // Always notify clients regardless of visibility
-    await notifyOpenClients(payload);
-  });
-})();
-
+// Manual push event listener for non-FCM or low-level debugging
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-
   try {
     const payload = event.data.json();
     pushDebugLog(PUSH_DEBUG_PREFIX, "Received raw push event", { payload });
-    // No client relay here. onBackgroundMessage handles delivery, and relaying in both
-    // places can produce duplicate notifications in web clients.
     event.waitUntil(Promise.resolve());
   } catch {
     // Ignore malformed payloads.
@@ -172,9 +128,6 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-  pushDebugLog(PUSH_DEBUG_PREFIX, "Notification click received", {
-    data: event?.notification?.data || {},
-  });
   event.notification.close();
   const rawLink =
     event?.notification?.data?.link ||

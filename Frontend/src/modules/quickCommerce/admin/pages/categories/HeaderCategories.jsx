@@ -209,7 +209,8 @@ const HeaderCategories = () => {
       setDeleteTarget(null);
       fetchCategories(page);
     } catch (error) {
-      toast.error("Failed to delete category");
+      const errorMsg = error.response?.data?.message || error.response?.data?.error || "Failed to delete category";
+      toast.error(errorMsg);
     }
   };
 
@@ -251,7 +252,8 @@ const HeaderCategories = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+      <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
@@ -629,15 +631,14 @@ const HeaderCategories = () => {
                       Admin Commission (%)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.adminCommission}
-                      onChange={(e) =>
-                        setFormData({ ...formData, adminCommission: parseFloat(e.target.value) || 0 })
-                      }
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                        setFormData({ ...formData, adminCommission: val });
+                      }}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                       placeholder="0"
-                      min="0"
-                      max="100"
                     />
                   </div>
                   <div className="space-y-2">
@@ -645,14 +646,14 @@ const HeaderCategories = () => {
                       Handling Fees (₹)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.handlingFees}
-                      onChange={(e) =>
-                        setFormData({ ...formData, handlingFees: parseFloat(e.target.value) || 0 })
-                      }
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                        setFormData({ ...formData, handlingFees: val });
+                      }}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                       placeholder="0"
-                      min="0"
                     />
                   </div>
                 </div>
@@ -733,6 +734,7 @@ const HeaderCategories = () => {
           </div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 };

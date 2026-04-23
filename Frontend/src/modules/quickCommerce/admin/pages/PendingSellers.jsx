@@ -1,327 +1,235 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  HiOutlineArrowPath,
-  HiOutlineBuildingOffice2,
-  HiOutlineCalendarDays,
-  HiOutlineCheckCircle,
-  HiOutlineClock,
-  HiOutlineDocumentText,
-  HiOutlineEnvelope,
-  HiOutlineEye,
-  HiOutlineMagnifyingGlass,
-  HiOutlineMapPin,
-  HiOutlinePhone,
-  HiOutlineShieldCheck,
-  HiOutlineXCircle,
-  HiOutlineXMark,
-} from 'react-icons/hi2';
+import { 
+    Search, RefreshCw, Check, X, Building2, Phone, 
+    Mail, Calendar, Clock, ChevronRight, UserPlus,
+    CheckCircle2, AlertCircle, FileText, MapPin, Loader2,
+    ShieldCheck, XCircle, MoreVertical, Eye
+} from 'lucide-react';
 import { toast } from 'sonner';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
 import { cn } from '@/lib/utils';
-
-const buildDocs = (seller) => {
-  const docs = [];
-  if (seller?.documents?.shopLicenseNumber || seller?.documents?.shopLicenseImage) docs.push('Shop License');
-  if (seller?.documents?.gstNumber) docs.push('GST');
-  if (seller?.documents?.panNumber) docs.push('PAN');
-  if (seller?.documents?.fssaiNumber) docs.push('FSSAI');
-  if (seller?.bankInfo?.upiId || seller?.bankInfo?.upiQrImage) docs.push('UPI');
-  return docs;
-};
+import { useNavigate } from 'react-router-dom';
 
 const formatDate = (value) => {
-  if (!value) return 'Just now';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Just now';
-  return date.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+    if (!value) return 'N/A';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return 'N/A';
+    return d.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 const PendingSellers = () => {
-  const [pendingSellers, setPendingSellers] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-  const [viewingSeller, setViewingSeller] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState(false);
+    const navigate = useNavigate();
+    const [sellers, setSellers] = useState([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
 
-  const loadPendingSellers = async (search = '') => {
-    setIsLoading(true);
-    try {
-      const response = await adminApi.getSellerRequests({ status: 'pending', limit: 100, search });
-      const items = response?.data?.result?.items || [];
-      setPendingSellers(items);
-    } catch (error) {
-      toast.error('Failed to load seller requests');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const loadPendingSellers = async () => {
+        setIsLoading(true);
+        try {
+            const response = await adminApi.getPendingSellers();
+            const items = response?.data?.result?.items || response?.data?.data?.items || response?.data?.result || [];
+            setSellers(Array.isArray(items) ? items : []);
+        } catch {
+            toast.error('Failed to load pending sellers');
+            setSellers([]);
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
-  useEffect(() => {
-    loadPendingSellers();
-  }, []);
+    useEffect(() => { loadPendingSellers(); }, []);
 
-  const stats = useMemo(() => ({
-    total: pendingSellers.length,
-    today: pendingSellers.filter((s) => {
-      const created = new Date(s.applicationDate);
-      const now = new Date();
-      return !Number.isNaN(created.getTime()) && created.toDateString() === now.toDateString();
-    }).length,
-    complete: pendingSellers.filter((s) => buildDocs(s).length >= 3).length,
-  }), [pendingSellers]);
+    const handleApprove = async (id) => {
+        try {
+            await adminApi.approveSeller(id);
+            toast.success('Seller approved successfully');
+            setSellers(prev => prev.filter(s => (s._id || s.id) !== id));
+        } catch { toast.error('Failed to approve seller'); }
+    };
 
-  const filteredSellers = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    if (!query) return pendingSellers;
-    return pendingSellers.filter((seller) =>
-      [seller.shopName, seller.ownerName, seller.email, seller.phone]
-        .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(query)),
-    );
-  }, [pendingSellers, searchTerm]);
+    const handleReject = async (id) => {
+        if (!window.confirm('Reject this seller application?')) return;
+        try {
+            await adminApi.rejectSeller(id);
+            toast.success('Seller rejected');
+            setSellers(prev => prev.filter(s => (s._id || s.id) !== id));
+        } catch { toast.error('Failed to reject seller'); }
+    };
 
-  const handleApprove = async (sellerId) => {
-    setIsProcessing(true);
-    try {
-      await adminApi.approveSeller(sellerId);
-      toast.success('Seller approved successfully');
-      setPendingSellers((prev) => prev.filter((seller) => seller._id !== sellerId));
-      setIsReviewModalOpen(false);
-      setViewingSeller(null);
-    } catch (error) {
-      toast.error(error?.response?.data?.message || 'Failed to approve seller');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+    const filteredSellers = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        if (!query) return sellers;
+        return sellers.filter(s =>
+            [s.shopName, s.ownerName, s.email, s.phone, s.category]
+                .filter(Boolean).some(v => String(v).toLowerCase().includes(query))
+        );
+    }, [searchTerm, sellers]);
 
-  const handleReject = async (sellerId) => {
-    setIsProcessing(true);
-    try {
-      await adminApi.rejectSeller(sellerId, { reason: 'Please update onboarding details and resubmit.' });
-      toast.success('Seller request rejected');
-      setPendingSellers((prev) => prev.filter((seller) => seller._id !== sellerId));
-      setIsReviewModalOpen(false);
-      setViewingSeller(null);
-    } catch (error) {
-      toast.error(error?.response?.data?.message || 'Failed to reject seller');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  return (
-    <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-2 duration-700 pb-16">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="ds-h1 flex items-center gap-2">
-            Seller Requests
-            <Badge variant="warning" className="admin-tiny px-1.5 py-0 font-bold animate-pulse">Review queue</Badge>
-          </h1>
-          <p className="ds-description mt-0.5">New seller onboarding submissions appear here before they can enter the seller dashboard.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => loadPendingSellers(searchTerm)}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-white"
-        >
-          <HiOutlineArrowPath className={cn('h-4 w-4', isLoading && 'animate-spin')} />
-          Refresh Queue
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          { label: 'Pending requests', val: stats.total, icon: HiOutlineDocumentText, color: 'text-blue-600', bg: 'bg-blue-50' },
-          { label: 'Received today', val: stats.today, icon: HiOutlineCalendarDays, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-          { label: 'Doc-ready', val: stats.complete, icon: HiOutlineShieldCheck, color: 'text-amber-600', bg: 'bg-amber-50' },
-        ].map((stat) => (
-          <Card key={stat.label} className="border-none shadow-sm ring-1 ring-slate-100 p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="ds-label">{stat.label}</p>
-                <h4 className="ds-stat-medium mt-1">{stat.val}</h4>
-              </div>
-              <div className={cn('h-12 w-12 rounded-2xl flex items-center justify-center shadow-inner', stat.bg, stat.color)}>
-                <stat.icon className="h-6 w-6" />
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="border-none shadow-xl ring-1 ring-slate-100 overflow-hidden rounded-xl">
-        <div className="p-6 border-b border-slate-50 flex flex-col gap-4 md:flex-row md:items-center md:justify-between bg-white">
-          <div className="relative flex-1 w-full max-w-md">
-            <HiOutlineMagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by shop, owner, email, phone..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border-none rounded-xl text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/10"
-            />
-          </div>
-          <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-2 ring-1 ring-amber-100">
-            <HiOutlineClock className="h-4 w-4 text-amber-600" />
-            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-widest">Approval unlocks seller dashboard</span>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="ds-table-header-cell px-6">Seller</th>
-                <th className="ds-table-header-cell px-6">Documents</th>
-                <th className="ds-table-header-cell px-6">Applied on</th>
-                <th className="ds-table-header-cell px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {!isLoading && filteredSellers.length > 0 ? filteredSellers.map((seller) => {
-                const docs = buildDocs(seller);
-                return (
-                  <tr key={seller._id} className="hover:bg-slate-50/30 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-4">
-                        <div className="h-10 w-10 rounded-xl overflow-hidden bg-slate-100 ring-2 ring-slate-100 flex items-center justify-center text-slate-400">
-                          <HiOutlineBuildingOffice2 className="h-5 w-5" />
+    return (
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Card */}
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center">
+                                <UserPlus className="w-6 h-6 text-white" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-bold text-slate-900">Seller Onboarding</h1>
+                                <p className="text-xs text-slate-500 mt-0.5 uppercase tracking-wider font-medium">New Partnership Applications</p>
+                            </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">{seller.shopName}</p>
-                          <p className="text-[10px] font-bold text-slate-400">{seller.ownerName}</p>
+                        <div className="flex items-center gap-3">
+                            <button onClick={loadPendingSellers} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all">
+                                <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                            </button>
+                            <button className="flex items-center gap-2 px-4 py-2 text-slate-700 bg-white border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 shadow-sm transition-all">
+                                <FileText className="w-4 h-4" /> Policy Guidelines
+                            </button>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-wrap gap-1.5">
-                        {docs.length ? docs.map((doc) => (
-                          <span key={doc} className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[8px] font-bold rounded-full ring-1 ring-blue-100 uppercase">{doc}</span>
-                        )) : <span className="text-xs font-medium text-slate-400">No docs yet</span>}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-slate-700">{formatDate(seller.applicationDate)}</span>
-                        <span className="text-[9px] font-medium text-slate-400">{seller.category || 'General'} partner</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => { setViewingSeller(seller); setIsReviewModalOpen(true); }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-[10px] font-bold text-white shadow-lg"
-                      >
-                        <HiOutlineEye className="h-3.5 w-3.5" />
-                        View Application
-                      </button>
-                    </td>
-                  </tr>
-                );
-              }) : (
-                <tr>
-                  <td colSpan="4" className="px-6 py-20 text-center">
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="h-16 w-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
-                        {isLoading ? <HiOutlineArrowPath className="h-8 w-8 text-slate-300 animate-spin" /> : <HiOutlineCheckCircle className="h-8 w-8 text-slate-200" />}
-                      </div>
-                      <p className="text-slate-500 font-bold text-sm">{isLoading ? 'Loading seller requests...' : 'No pending seller requests right now.'}</p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      <AnimatePresence>
-        {isReviewModalOpen && viewingSeller && (
-          <div className="fixed inset-0 z-[100] overflow-y-auto">
-            <div className="min-h-full flex items-center justify-center p-4">
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/80 backdrop-blur-md" onClick={() => setIsReviewModalOpen(false)} />
-              <motion.div initial={{ opacity: 0, scale: 0.94, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94, y: 24 }} className="relative z-10 w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl">
-                <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.4fr]">
-                  <div className="bg-slate-50 p-6 border-r border-slate-100">
-                    <div className="flex items-start justify-between">
-                      <div className="h-20 w-20 rounded-3xl bg-white shadow-xl flex items-center justify-center text-3xl font-black text-slate-900">
-                        {(viewingSeller.shopName || 'S')[0]}
-                      </div>
-                      <button type="button" onClick={() => setIsReviewModalOpen(false)} className="rounded-full p-2 hover:bg-slate-200">
-                        <HiOutlineXMark className="h-5 w-5" />
-                      </button>
                     </div>
 
-                    <div className="mt-8 space-y-6">
-                      <div>
-                        <h3 className="text-2xl font-black text-slate-900 leading-tight">{viewingSeller.shopName}</h3>
-                        <p className="mt-2 text-[11px] font-black uppercase tracking-[0.28em] text-primary">{viewingSeller.category || 'General'} seller request</p>
-                      </div>
-                      <div className="space-y-4 text-xs">
-                        <div className="flex items-center gap-3"><HiOutlineEnvelope className="h-4 w-4 text-slate-400" /><span className="font-semibold text-slate-600">{viewingSeller.email || 'No email'}</span></div>
-                        <div className="flex items-center gap-3"><HiOutlinePhone className="h-4 w-4 text-slate-400" /><span className="font-semibold text-slate-600">{viewingSeller.phone || 'No phone'}</span></div>
-                        <div className="flex items-center gap-3"><HiOutlineMapPin className="h-4 w-4 text-slate-400" /><span className="font-semibold text-slate-600">{viewingSeller.location || 'No address provided'}</span></div>
-                        <div className="flex items-center gap-3"><HiOutlineCalendarDays className="h-4 w-4 text-slate-400" /><span className="font-semibold text-slate-600">Applied {formatDate(viewingSeller.applicationDate)}</span></div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-6 lg:p-8">
-                    <div className="space-y-6">
-                      <div>
-                        <h4 className="text-lg font-black text-slate-900">Application overview</h4>
-                        <p className="mt-2 text-sm font-medium text-slate-500">Review the submitted business, banking, and compliance details before approval.</p>
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
                         {[
-                          ['Owner', viewingSeller.ownerName],
-                          ['Business type', viewingSeller.shopInfo?.businessType],
-                          ['Opening hours', viewingSeller.shopInfo?.openingHours],
-                          ['Service radius', viewingSeller.serviceRadius ? `${viewingSeller.serviceRadius} km` : 'N/A'],
-                          ['Bank', viewingSeller.bankInfo?.bankName],
-                          ['UPI', viewingSeller.bankInfo?.upiId],
-                          ['Account number', viewingSeller.bankInfo?.accountNumber],
-                          ['IFSC', viewingSeller.bankInfo?.ifscCode],
-                          ['PAN', viewingSeller.documents?.panNumber],
-                          ['GST', viewingSeller.documents?.gstNumber],
-                          ['FSSAI', viewingSeller.documents?.fssaiNumber],
-                          ['Shop license', viewingSeller.documents?.shopLicenseNumber],
-                        ].map(([label, value]) => (
-                          <div key={label} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">{label}</p>
-                            <p className="mt-2 text-sm font-bold text-slate-800">{value || 'Not provided'}</p>
-                          </div>
+                            { label: 'Pending Review', val: sellers.length, color: 'text-amber-600', bg: 'bg-amber-50', icon: Clock },
+                            { label: 'Map Verified', val: sellers.filter(s => s.location).length, color: 'text-blue-600', bg: 'bg-blue-50', icon: MapPin },
+                            { label: 'Docs Submitted', val: sellers.filter(s => s?.documents?.gstNumber).length, color: 'text-emerald-600', bg: 'bg-emerald-50', icon: ShieldCheck },
+                        ].map((stat, i) => (
+                            <div key={i} className="p-5 bg-white rounded-xl border border-slate-100 shadow-sm hover:border-slate-200 transition-all group">
+                                <div className="flex items-center justify-between mb-3">
+                                    <div className={cn("p-2 rounded-lg", stat.bg)}>
+                                        <stat.icon className={cn("w-4 h-4", stat.color)} />
+                                    </div>
+                                    <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Live</span>
+                                </div>
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{stat.label}</p>
+                                <p className="text-xl font-bold text-slate-900">{stat.val}</p>
+                            </div>
                         ))}
-                      </div>
-
-                      <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5 text-sm font-medium leading-7 text-amber-800">
-                        Uploaded image refs: {viewingSeller.bankInfo?.upiQrImage ? 'UPI QR available' : 'UPI QR missing'} · {viewingSeller.documents?.shopLicenseImage ? 'shop license image available' : 'shop license image missing'}
-                      </div>
-
-                      <div className="flex flex-col gap-3 pt-4 md:flex-row">
-                        <button type="button" disabled={isProcessing} onClick={() => handleReject(viewingSeller._id)} className="flex-1 rounded-2xl bg-slate-100 py-4 text-[11px] font-black uppercase tracking-[0.22em] text-slate-700 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60">
-                          <span className="inline-flex items-center gap-2"><HiOutlineXCircle className="h-4 w-4" />Reject request</span>
-                        </button>
-                        <button type="button" disabled={isProcessing} onClick={() => handleApprove(viewingSeller._id)} className="flex-[1.35] rounded-2xl bg-slate-900 py-4 text-[11px] font-black uppercase tracking-[0.22em] text-white transition hover:bg-black disabled:opacity-60">
-                          <span className="inline-flex items-center gap-2 justify-center">{isProcessing ? <HiOutlineArrowPath className="h-4 w-4 animate-spin" /> : <HiOutlineCheckCircle className="h-4 w-4" />}Approve seller</span>
-                        </button>
-                      </div>
                     </div>
-                  </div>
                 </div>
-              </motion.div>
+
+                {/* Table Section */}
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Application Queue</h2>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 ring-1 ring-amber-100">{filteredSellers.length} Pending</span>
+                        </div>
+                        <div className="relative group">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+                            <input 
+                                type="text" 
+                                placeholder="Search by Shop, Owner, Phone..." 
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium w-64 focus:w-80 transition-all focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500" 
+                            />
+                        </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-slate-50/50">
+                                <tr>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Applicant Info</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Contact Details</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Business Category</th>
+                                    <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Submission Date</th>
+                                    <th className="px-6 py-4 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Decision</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {isLoading ? (
+                                    <tr>
+                                        <td colSpan={5} className="px-6 py-20 text-center">
+                                            <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-2" />
+                                            <p className="text-sm font-medium text-slate-400">Loading applications...</p>
+                                        </td>
+                                    </tr>
+                                ) : filteredSellers.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="px-6 py-20 text-center text-slate-400 italic">No pending applications found</td>
+                                    </tr>
+                                ) : filteredSellers.map((seller) => {
+                                    const id = seller._id || seller.id;
+                                    return (
+                                        <tr key={id} className="hover:bg-slate-50/50 transition-all group">
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-10 w-10 rounded-lg bg-blue-50 flex items-center justify-center border border-blue-100">
+                                                        <Building2 className="w-5 h-5 text-blue-500" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm font-bold text-slate-900">{seller.shopName || 'Unnamed Store'}</p>
+                                                        <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">{seller.ownerName || 'Unknown Owner'}</p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                                                        <Mail className="w-3.5 h-3.5 text-slate-300" /> {seller.email || 'N/A'}
+                                                    </div>
+                                                    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                                                        <Phone className="w-3.5 h-3.5 text-slate-300" /> {seller.phone || 'N/A'}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                                    <span className="text-[10px] font-bold text-slate-700 uppercase">{seller.category || 'General'}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                                                    <Calendar className="w-3.5 h-3.5 text-slate-300" />
+                                                    {formatDate(seller.applicationDate || seller.createdAt)}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <button 
+                                                        onClick={() => navigate(`/admin/sellers/${id}`)}
+                                                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                                                        title="View Dossier"
+                                                    >
+                                                        <Eye className="w-4 h-4" />
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleApprove(id)}
+                                                        className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase tracking-tighter hover:bg-emerald-600 shadow-md shadow-emerald-100 transition-all flex items-center gap-1.5"
+                                                    >
+                                                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleReject(id)}
+                                                        className="p-1.5 text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                        title="Reject Application"
+                                                    >
+                                                        <XCircle className="w-5 h-5" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="px-6 py-4 bg-slate-50/30 border-t border-slate-100">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">
+                            Authorized personnel only. All decisions are logged for compliance.
+                        </p>
+                    </div>
+                </div>
             </div>
-          </div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+        </div>
+    );
 };
 
 export default PendingSellers;

@@ -1,32 +1,29 @@
 import React, { useEffect, useMemo, useState } from "react";
-import Card from "@shared/components/ui/Card";
-import Badge from "@shared/components/ui/Badge";
-import Modal from "@shared/components/ui/Modal";
-import { useToast } from "@shared/components/ui/Toast";
-import {
-  HiOutlinePlus,
-  HiOutlinePhoto,
-  HiOutlineTrash,
-  HiOutlinePencilSquare,
-} from "react-icons/hi2";
-import { cn } from "@/lib/utils";
-import { adminApi } from "../services/adminApi";
+import { 
+    Plus, Sparkles, ShoppingBag, Store, Tag, Timer, Trash2, Pencil, 
+    ArrowUp, ArrowDown, ChevronRight, Share2, 
+    Zap, Target, Palette, CheckCircle2, X, 
+    Smartphone, Box, ListTree, Activity, ShieldCheck,
+    Megaphone, RefreshCw, Loader2, ArrowRightCircle,
+    LayoutGrid, Image as ImageIcon, Layers, Boxes
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { adminApi } from '../services/adminApi';
+import { toast } from 'sonner';
 import {
   BACKGROUND_COLOR_OPTIONS,
   SIDE_IMAGE_OPTIONS,
 } from "@/shared/constants/offerSectionOptions";
 
-// Uses the same backend collection as offer sections,
-// but presents it as a dedicated "Shop by Store" manager.
-
 const ShopByStoreManagement = () => {
-  const { showToast } = useToast();
   const [stores, setStores] = useState([]);
   const [categories, setCategories] = useState([]);
   const [productsFiltered, setProductsFiltered] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStore, setEditingStore] = useState(null);
+  const [modalTab, setModalTab] = useState('identity'); // identity, inventory, theme
+
   const [formData, setFormData] = useState({
     title: "",
     backgroundColor: "#FCD34D",
@@ -46,8 +43,7 @@ const ShopByStoreManagement = () => {
       );
       setCategories(cats);
     } catch (e) {
-      console.error(e);
-      showToast("Failed to load categories", "error");
+      toast.error("Failed to hydrate category matrix");
     }
   };
 
@@ -70,9 +66,8 @@ const ShopByStoreManagement = () => {
         : [];
       setProductsFiltered(list);
     } catch (e) {
-      console.error(e);
       setProductsFiltered([]);
-      showToast("Failed to load products", "error");
+      toast.error("Failed to load entity nodes");
     }
   };
 
@@ -83,8 +78,7 @@ const ShopByStoreManagement = () => {
       const list = res.data.results || res.data.result || res.data;
       setStores(Array.isArray(list) ? list : []);
     } catch (e) {
-      console.error(e);
-      showToast("Failed to load stores", "error");
+      toast.error("Failed to load storefront matrix");
     } finally {
       setIsLoading(false);
     }
@@ -116,6 +110,7 @@ const ShopByStoreManagement = () => {
       status: "active",
     });
     setEditingStore(null);
+    setModalTab('identity');
   };
 
   const openCreateModal = () => {
@@ -138,392 +133,343 @@ const ShopByStoreManagement = () => {
       order: store.order ?? 0,
       status: store.status || "active",
     });
-    loadProductsByCategory(catIds);
+    setModalTab('identity');
     setIsModalOpen(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!formData.title.trim()) {
-      showToast("Store name is required", "warning");
-      return;
-    }
-    if (!formData.categoryIds?.length) {
-      showToast("Please select at least one category", "warning");
-      return;
-    }
+    if (!formData.title.trim()) return toast.warning("Store identity required");
+    if (!formData.categoryIds?.length) return toast.warning("Taxonomy binding required");
+
     const payload = {
-      title: formData.title.trim(),
-      backgroundColor: formData.backgroundColor,
-      sideImageKey: formData.sideImageKey,
-      categoryIds: formData.categoryIds,
-      productIds: formData.productIds,
+      ...formData,
       order: Number(formData.order) || 0,
-      status: formData.status,
     };
+
     try {
       if (editingStore) {
         const res = await adminApi.updateOfferSection(editingStore._id, payload);
         const updated = res.data.result || res.data.results || res.data;
-        setStores((prev) =>
-          prev.map((s) => (s._id === editingStore._id ? updated : s))
-        );
-        showToast("Store updated", "success");
+        setStores((prev) => prev.map((s) => (s._id === editingStore._id ? updated : s)));
+        toast.success("Storefront protocol reconfigured");
       } else {
         const res = await adminApi.createOfferSection(payload);
         const created = res.data.result || res.data.results || res.data;
         setStores((prev) => [...prev, created]);
-        showToast("Store created", "success");
+        toast.success("New storefront node established");
       }
       setIsModalOpen(false);
     } catch (err) {
-      console.error(err);
-      showToast(
-        err.response?.data?.message || "Failed to save store",
-        "error"
-      );
+      toast.error("Protocol commitment failed");
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this store?")) return;
+    if (!window.confirm("Prune this storefront node?")) return;
     try {
       await adminApi.deleteOfferSection(id);
       setStores((prev) => prev.filter((s) => s._id !== id));
-      showToast("Store deleted", "success");
+      toast.success("Storefront node pruned");
     } catch (e) {
-      console.error(e);
-      showToast("Failed to delete store", "error");
+      toast.error("Pruning protocol failed");
     }
   };
 
   return (
-    <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1 mb-6">
-        <div>
-          <h1 className="ds-h1 flex items-center gap-3">
-            Shop by Store
-            <Badge
-              variant="primary"
-              className="text-[10px] font-black uppercase tracking-widest"
-            >
-              Curated Storefronts
-            </Badge>
-          </h1>
-          <p className="ds-description mt-1">
-            Create themed stores like &quot;Summer Coolers&quot; or
-            &quot;Breakfast Essentials&quot;. Pick categories and hero
-            products, choose banner colour and imagery – these power the
-            customer &quot;Shop by Store&quot; page.
-          </p>
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+      <div className="max-w-7xl mx-auto space-y-6">
+        
+        {/* Header Section */}
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                        <ShoppingBag className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                        <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Shop by Store</h1>
+                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Curated Storefront & Discovery Node Manager</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3">
+                    <button onClick={loadStores} className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-slate-100">
+                        <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                    </button>
+                    <button onClick={openCreateModal} className="flex items-center gap-2 px-8 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all">
+                        <Plus className="w-4 h-4 text-orange-400" /> New Storefront
+                    </button>
+                </div>
+            </div>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-        >
-          <HiOutlinePlus className="h-5 w-5" />
-          New Store
-        </button>
+
+        {/* Store Grid */}
+        <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-50 flex items-center justify-between bg-slate-50/30">
+                <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Storefront Matrix</h2>
+                <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{stores.length} Nodes Online</span>
+                </div>
+            </div>
+            <div className="divide-y divide-slate-50">
+                {isLoading ? (
+                    <div className="py-24 text-center"><Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" /><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4">Syncing Discovery Ledger</p></div>
+                ) : stores.length === 0 ? (
+                    <div className="py-24 text-center opacity-20"><Store className="w-12 h-12 mx-auto mb-4" /><p className="text-[10px] font-black uppercase tracking-widest">No discovery nodes found</p></div>
+                ) : stores.map((store, idx) => {
+                    const sideOpt = SIDE_IMAGE_OPTIONS.find((o) => o.key === store.sideImageKey);
+                    const catNames = (store.categoryIds || []).length
+                        ? (store.categoryIds || [])
+                            .map((c) => typeof c === "object" && c?.name ? c.name : categoryMap[c]?.name || c)
+                            .slice(0, 3).join(", ") + ((store.categoryIds || []).length > 3 ? "..." : "")
+                        : "—";
+                    return (
+                        <div key={store._id} className="group px-8 py-6 flex flex-col md:flex-row md:items-center gap-8 hover:bg-slate-50/50 transition-colors">
+                            <div className="flex items-center gap-6 flex-1">
+                                <div className="relative group/thumb shrink-0">
+                                    <div 
+                                        className="h-20 w-20 rounded-[2rem] bg-cover bg-center ring-4 ring-white shadow-xl transition-transform group-hover/thumb:scale-110"
+                                        style={{
+                                            backgroundColor: store.backgroundColor || "#FCD34D",
+                                            backgroundImage: sideOpt?.imageUrl ? `url(${sideOpt.imageUrl})` : undefined,
+                                        }}
+                                    />
+                                    <div className="absolute -bottom-1 -right-1 p-1.5 bg-white rounded-xl shadow-sm border border-slate-100">
+                                        <Layers className="w-3.5 h-3.5 text-slate-400" />
+                                    </div>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <h4 className="text-sm font-black text-slate-900 tracking-tight uppercase">{store.title}</h4>
+                                    <div className="flex flex-wrap items-center gap-3 mt-1.5">
+                                        <div className="flex items-center gap-1.5">
+                                            <ListTree className="w-3 h-3 text-blue-500" />
+                                            <span className="text-[10px] font-bold text-slate-500 truncate max-w-[200px]">{catNames}</span>
+                                        </div>
+                                        <div className="h-3 w-px bg-slate-200" />
+                                        <div className="flex items-center gap-1.5">
+                                            <Boxes className="w-3 h-3 text-purple-500" />
+                                            <span className="text-[10px] font-bold text-slate-500">{(store.productIds || []).length} Entity Nodes</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-8 shrink-0">
+                                <div className="flex flex-col items-end">
+                                    <span className={cn(
+                                        "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5",
+                                        store.status === 'active' ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-rose-50 text-rose-600 border border-rose-100"
+                                    )}>
+                                        <div className={cn("w-1 h-1 rounded-full", store.status === 'active' ? "bg-emerald-500 animate-pulse" : "bg-rose-500")} />
+                                        {store.status}
+                                    </span>
+                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1.5">Seq: #{store.order}</span>
+                                </div>
+                                <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button onClick={() => openEditModal(store)} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:border-blue-100 rounded-xl transition-all shadow-sm">
+                                        <Pencil className="w-4 h-4" />
+                                    </button>
+                                    <button onClick={() => handleDelete(store._id)} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-rose-600 hover:border-rose-100 rounded-xl transition-all shadow-sm">
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+
+        {/* Discovery Insight */}
+        <div className="bg-slate-900 rounded-[2.5rem] p-8 relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-110 transition-transform duration-1000">
+                <Sparkles className="w-64 h-64 text-white" />
+            </div>
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
+                <div>
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 bg-orange-500/20 rounded-xl">
+                            <Activity className="w-5 h-5 text-orange-400" />
+                        </div>
+                        <h4 className="text-lg font-black text-white uppercase tracking-tight">Discovery Protocol</h4>
+                    </div>
+                    <p className="text-sm font-medium text-slate-400 max-w-xl leading-relaxed">
+                        Discovery nodes categorize entity bundles into curated storefronts. This high-impact taxonomy mapping drives segment-specific engagement and conversion precision.
+                    </p>
+                </div>
+                <button className="px-8 py-4 bg-white text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-3">
+                    Audit Discovery Performance <ArrowRightCircle className="w-4 h-4" />
+                </button>
+            </div>
+        </div>
       </div>
 
-      <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
-        <div className="p-4 border-b border-slate-50 flex items-center justify-between">
-          <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            Stores ({stores.length})
-          </h2>
-          {isLoading && (
-            <span className="text-[10px] font-bold text-slate-400">
-              Loading...
-            </span>
-          )}
-        </div>
-        <div className="divide-y divide-slate-50">
-          {stores.map((store, idx) => {
-            const sideOpt = SIDE_IMAGE_OPTIONS.find(
-              (o) => o.key === store.sideImageKey
-            );
-            const catNames = (store.categoryIds || []).length
-              ? (store.categoryIds || [])
-                  .map((c) =>
-                    typeof c === "object" && c?.name
-                      ? c.name
-                      : categoryMap[c]?.name || c
-                  )
-                  .join(", ")
-              : "—";
-            const productCount = (store.productIds || []).length;
-            return (
-              <div
-                key={store._id}
-                className="px-4 py-4 flex flex-col md:flex-row md:items-center gap-4 hover:bg-slate-50/40 transition-colors"
-              >
-                <div className="flex items-center gap-3 md:min-w-[200px]">
-                  <div
-                    className="h-14 w-14 rounded-2xl flex-shrink-0 bg-cover bg-center ring-2 ring-slate-100"
-                    style={{
-                      backgroundColor: store.backgroundColor || "#FCD34D",
-                      backgroundImage: sideOpt?.imageUrl
-                        ? `url(${sideOpt.imageUrl})`
-                        : undefined,
-                    }}
-                  />
-                  <div>
-                    <p className="text-sm font-black text-slate-900">
-                      {idx + 1}. {store.title}
-                    </p>
-                    <p className="text-[10px] font-bold text-slate-500">
-                      Categories: {catNames} · {productCount} product(s)
-                    </p>
-                  </div>
+      {/* Orchestration Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-4xl overflow-hidden animate-in zoom-in-95 duration-300">
+            <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg">
+                  <Store className="w-5 h-5" />
                 </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  <button
-                    onClick={() => openEditModal(store)}
-                    className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl"
-                  >
-                    <HiOutlinePencilSquare className="h-5 w-5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(store._id)}
-                    className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl"
-                  >
-                    <HiOutlineTrash className="h-5 w-5" />
-                  </button>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Storefront Orchestration</h3>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Discovery Node Modulation Protocol</p>
                 </div>
               </div>
-            );
-          })}
-          {stores.length === 0 && !isLoading && (
-            <div className="p-16 text-center">
-              <HiOutlinePhoto className="h-12 w-12 text-slate-200 mx-auto mb-3" />
-              <h3 className="text-lg font-black text-slate-900">
-                No stores created yet
-              </h3>
-              <p className="text-sm font-bold text-slate-400 mt-2">
-                Click &quot;New Store&quot; to design your first curated
-                storefront.
-              </p>
+              <button onClick={() => setIsModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><X className="w-6 h-6" /></button>
             </div>
-          )}
-        </div>
-      </Card>
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingStore ? "Edit Store" : "New Store"}
-      >
-        <form onSubmit={handleSave} className="space-y-6">
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Store name
-            </label>
-            <input
-              value={formData.title}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, title: e.target.value }))
-              }
-              placeholder='E.g. "Summer Coolers"'
-              className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none ring-1 ring-transparent focus:ring-primary/20"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Categories inside this store
-            </label>
-            <div className="flex flex-wrap gap-1.5 border border-slate-100 rounded-xl p-3 bg-slate-50/50 max-h-32 overflow-y-auto">
-              {categories.map((c) => {
-                const selected = formData.categoryIds.includes(c._id);
-                return (
-                  <button
-                    key={c._id}
-                    type="button"
-                    onClick={() =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        categoryIds: selected
-                          ? prev.categoryIds.filter((id) => id !== c._id)
-                          : [...prev.categoryIds, c._id],
-                        productIds: [],
-                      }))
-                    }
+            <div className="flex h-[600px]">
+              {/* Sidebar Tabs */}
+              <div className="w-64 border-r border-slate-100 bg-slate-50/30 p-6 space-y-2">
+                {[
+                  { id: 'identity', label: 'Identity Node', icon: Tag },
+                  { id: 'inventory', label: 'Entity Matrix', icon: Boxes },
+                  { id: 'theme', label: 'Visual Theme', icon: Palette },
+                ].map((tab) => (
+                  <button 
+                    key={tab.id} onClick={() => setModalTab(tab.id)}
                     className={cn(
-                      "px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                      selected
-                        ? "bg-primary text-white border-primary"
-                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      "w-full flex items-center gap-3 px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all",
+                      modalTab === tab.id ? "bg-slate-900 text-white shadow-lg" : "text-slate-500 hover:bg-slate-50"
                     )}
                   >
-                    {c.name}
+                    <tab.icon className="w-4 h-4" /> {tab.label}
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                ))}
+                
+                {/* Preview Mockup */}
+                <div className="mt-auto p-4 bg-white rounded-3xl border border-slate-100 shadow-sm">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 text-center">Live Preview</p>
+                  <div 
+                    className="w-full aspect-[4/3] rounded-2xl shadow-inner relative overflow-hidden"
+                    style={{ backgroundColor: formData.backgroundColor }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                    {formData.sideImageKey && (
+                        <img 
+                            src={SIDE_IMAGE_OPTIONS.find(o => o.key === formData.sideImageKey)?.imageUrl} 
+                            className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-40" 
+                            alt=""
+                        />
+                    )}
+                    <div className="absolute bottom-3 left-3 right-3">
+                        <p className="text-[10px] font-black text-white uppercase tracking-tight truncate leading-tight">{formData.title || 'Store Identity'}</p>
+                        <p className="text-[7px] font-bold text-white/80 uppercase tracking-widest">{formData.categoryIds.length} Categories Bound</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-          {formData.categoryIds.length > 0 && (
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Featured products (optional)
-              </label>
-              <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1 border border-slate-100 rounded-xl p-3 bg-slate-50/50">
-                {productsFiltered.length === 0 ? (
-                  <span className="text-[11px] text-slate-400">
-                    No products match. Add categories first.
-                  </span>
-                ) : (
-                  productsFiltered.map((p) => {
-                    const selected = formData.productIds.includes(p._id);
-                    return (
-                      <button
-                        key={p._id}
-                        type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            productIds: selected
-                              ? prev.productIds.filter((id) => id !== p._id)
-                              : [...prev.productIds, p._id],
-                          }))
-                        }
-                        className={cn(
-                          "px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                          selected
-                            ? "bg-primary text-white border-primary"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        )}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })
+              <div className="flex-1 p-10 overflow-y-auto space-y-8">
+                {modalTab === 'identity' && (
+                  <div className="space-y-8">
+                    <div className="space-y-4">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Storefront Identity Title</label>
+                      <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="E.g. SUMMER COOLERS" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all uppercase tracking-tight" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-8">
+                        <div className="space-y-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Display Sequence</label>
+                            <input type="number" min={0} value={formData.order} onChange={(e) => setFormData({ ...formData, order: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                        </div>
+                        <div className="space-y-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Operational Status</label>
+                            <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                <option value="active">ACTIVE</option><option value="inactive">INACTIVE</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div className="p-6 bg-blue-50 rounded-3xl border border-blue-100">
+                        <div className="flex items-center gap-3 mb-2">
+                            <Sparkles className="w-4 h-4 text-blue-600" />
+                            <h4 className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Discovery Tip</h4>
+                        </div>
+                        <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
+                            The title should be punchy and evocative of the curated bundle. High-contrast themes improve scroll-stop rates.
+                        </p>
+                    </div>
+                  </div>
+                )}
+
+                {modalTab === 'inventory' && (
+                  <div className="space-y-10">
+                    <div className="space-y-4">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><ListTree className="w-4 h-4 text-blue-500" /> Taxonomy Matrix</label>
+                      <div className="flex flex-wrap gap-2 p-6 bg-slate-50 rounded-[2rem] border border-slate-100 max-h-[180px] overflow-y-auto">
+                        {categories.map((c) => {
+                          const sel = formData.categoryIds.includes(c._id);
+                          return (
+                            <button key={c._id} type="button" onClick={() => setFormData(prev => ({ ...prev, categoryIds: sel ? prev.categoryIds.filter(id => id !== c._id) : [...prev.categoryIds, c._id], productIds: [] }))} className={cn("px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all", sel ? "bg-slate-900 text-white shadow-lg" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50")}>{c.name}</button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Boxes className="w-4 h-4 text-emerald-500" /> Entity Binding (Featured)</label>
+                      <div className="flex flex-wrap gap-2 p-6 bg-slate-50 rounded-[2rem] border border-slate-100 max-h-[220px] overflow-y-auto">
+                        {productsFiltered.length === 0 ? (
+                            <div className="w-full py-8 text-center"><p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Bind categories first to see entity nodes</p></div>
+                        ) : productsFiltered.map((p) => {
+                          const sel = formData.productIds.includes(p._id);
+                          return (
+                            <button key={p._id} type="button" onClick={() => setFormData(prev => ({ ...prev, productIds: sel ? prev.productIds.filter(id => id !== p._id) : [...prev.productIds, p._id] }))} className={cn("px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all", sel ? "bg-emerald-600 text-white shadow-lg" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50")}>{p.name}</button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {modalTab === 'theme' && (
+                  <div className="space-y-10">
+                    <div className="space-y-6">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Palette className="w-4 h-4 text-orange-500" /> Atmosphere Palette</label>
+                      <div className="flex flex-wrap gap-3">
+                        {BACKGROUND_COLOR_OPTIONS.map((opt) => (
+                          <button key={opt.id} type="button" onClick={() => setFormData({ ...formData, backgroundColor: opt.value })} className={cn("flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2", formData.backgroundColor === opt.value ? "border-slate-900 bg-slate-50 shadow-xl" : "border-slate-100 bg-white hover:border-slate-200")}>
+                            <div className="w-5 h-5 rounded-full border border-slate-200" style={{ backgroundColor: opt.value }} /> {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="space-y-6">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><ImageIcon className="w-4 h-4 text-purple-500" /> Hero Asset</label>
+                      <div className="grid grid-cols-3 gap-4">
+                        {SIDE_IMAGE_OPTIONS.map((opt) => (
+                          <button key={opt.key} type="button" onClick={() => setFormData({ ...formData, sideImageKey: opt.key })} className={cn("group/asset rounded-[2rem] overflow-hidden border-2 transition-all aspect-square bg-slate-50 flex flex-col", formData.sideImageKey === opt.key ? "border-slate-900 shadow-xl" : "border-slate-100 hover:border-slate-200")}>
+                            <div className="flex-1 overflow-hidden">
+                                <img src={opt.imageUrl} alt={opt.label} className="w-full h-full object-cover transition-transform group-hover/asset:scale-110" />
+                            </div>
+                            <div className="p-3 bg-white border-t border-slate-100">
+                                <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest truncate">{opt.label}</p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
-          )}
 
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Banner colour
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {BACKGROUND_COLOR_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      backgroundColor: opt.value,
-                    }))
-                  }
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-2 rounded-2xl text-[11px] font-bold border-2 transition-all",
-                    formData.backgroundColor === opt.value
-                      ? "border-slate-900 ring-2 ring-offset-2 ring-slate-400"
-                      : "border-slate-200 hover:border-slate-300"
-                  )}
-                  title={opt.label}
-                >
-                  <span
-                    className="w-5 h-5 rounded-full border border-slate-200"
-                    style={{ backgroundColor: opt.value }}
-                  />
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              Hero image
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {SIDE_IMAGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      sideImageKey: opt.key,
-                    }))
-                  }
-                  className={cn(
-                    "rounded-xl overflow-hidden border-2 transition-all aspect-square bg-slate-100",
-                    formData.sideImageKey === opt.key
-                      ? "border-primary ring-2 ring-primary/30"
-                      : "border-slate-200 hover:border-slate-300"
-                  )}
-                >
-                  <img
-                    src={opt.imageUrl}
-                    alt={opt.label}
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="block text-[10px] font-bold text-slate-600 p-1 truncate">
-                    {opt.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Display order
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={formData.order}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, order: e.target.value }))
-                }
-                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Status
-              </label>
-              <select
-                value={formData.status}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, status: e.target.value }))
-                }
-                className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-bold outline-none"
+            <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+              <button onClick={() => setIsModalOpen(false)} className="flex-1 py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+              <button 
+                onClick={handleSave}
+                className="flex-[2] py-4 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-slate-200 hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-3"
               >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Commit Protocol
+              </button>
             </div>
           </div>
-
-          <div className="flex gap-4 pt-4">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="flex-1 py-4 bg-slate-100 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-            >
-              {editingStore ? "Save changes" : "Create store"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        </div>
+      )}
     </div>
   );
 };
 
 export default ShopByStoreManagement;
-

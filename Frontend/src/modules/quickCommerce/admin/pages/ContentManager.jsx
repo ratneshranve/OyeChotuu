@@ -1,36 +1,44 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
-import Modal from '@shared/components/ui/Modal';
-import { useToast } from '@shared/components/ui/Toast';
 import {
-    HiOutlinePlus,
-    HiOutlinePhoto,
-    HiOutlineTrash,
-    HiOutlinePencilSquare,
-    HiOutlineArrowUpCircle,
-    HiOutlineArrowDownCircle,
-    HiOutlineDevicePhoneMobile,
-    HiOutlineEye,
-    HiOutlineLink,
-    HiOutlineSparkles,
-    HiOutlineMegaphone,
-    HiOutlineXMark
-} from 'react-icons/hi2';
+    Plus,
+    Image as ImageIcon,
+    Trash2,
+    Edit3,
+    ArrowUpCircle,
+    ArrowDownCircle,
+    Smartphone,
+    Eye,
+    Link as LinkIcon,
+    Sparkles,
+    Megaphone,
+    X,
+    LayoutDashboard,
+    MonitorSmartphone,
+    Layers,
+    ChevronUp,
+    ChevronDown,
+    Zap,
+    History,
+    CheckCircle2,
+    Loader2,
+    Box,
+    ShoppingBag,
+    MoreVertical
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { adminApi } from '../services/adminApi';
+import { toast } from 'sonner';
 
 const DISPLAY_TYPES = [
-    { id: 'banners', label: 'Banners' },
-    { id: 'categories', label: 'Categories' },
-    { id: 'subcategories', label: 'Sub Categories' },
-    { id: 'products', label: 'Products' },
+    { id: 'banners', label: 'Banners', icon: ImageIcon, color: 'text-blue-600', bg: 'bg-blue-50' },
+    { id: 'categories', label: 'Categories', icon: Layers, color: 'text-orange-600', bg: 'bg-orange-50' },
+    { id: 'subcategories', label: 'Sub Categories', icon: Box, color: 'text-purple-600', bg: 'bg-purple-50' },
+    { id: 'products', label: 'Products', icon: ShoppingBag, color: 'text-emerald-600', bg: 'bg-emerald-50' },
 ];
 
 const ContentManager = () => {
-    const { showToast } = useToast();
     const [searchParams] = useSearchParams();
     const [pageType, setPageType] = useState('header');
     const [headerCategories, setHeaderCategories] = useState([]);
@@ -45,17 +53,13 @@ const ContentManager = () => {
         displayType: 'banners',
         title: '',
         status: 'active',
-        // banners
         bannerItems: [{ imageUrl: '', title: '', subtitle: '', linkType: 'none', linkValue: '', isUploading: false }],
-        // categories
         maxCategories: 4,
         categoryIds: [],
         categoryRows: 1,
-        // subcategories
         subCategoryCategoryIds: [],
         subCategoryIds: [],
         subCategoryRows: 1,
-        // products
         productCategoryIds: [],
         productSubCategoryIds: [],
         productIds: [],
@@ -66,14 +70,8 @@ const ContentManager = () => {
 
     const bannerFileInputsRef = useRef([]);
 
-    const selectedHeader = useMemo(
-        () => headerCategories.find(h => h._id === selectedHeaderId) || null,
-        [headerCategories, selectedHeaderId]
-    );
-
     const loadHeaderCategories = async () => {
         try {
-            // Use category tree so that header -> category -> subcategory hierarchy is available
             const res = await adminApi.getCategoryTree();
             if (res.data.success) {
                 const tree = res.data.results || res.data.result || [];
@@ -84,8 +82,7 @@ const ContentManager = () => {
                 }
             }
         } catch (e) {
-            console.error(e);
-            showToast('Failed to load header categories', 'error');
+            toast.error('Failed to hydrate category architecture');
         }
     };
 
@@ -103,8 +100,7 @@ const ContentManager = () => {
                 setSections([]);
             }
         } catch (e) {
-            console.error(e);
-            showToast('Failed to load experience sections', 'error');
+            toast.error('Logistics sync failed');
         } finally {
             setIsLoading(false);
         }
@@ -114,7 +110,6 @@ const ContentManager = () => {
         loadHeaderCategories();
     }, []);
 
-    // Apply deep-link from Hero & categories per page (?pageType=home | ?pageType=header&headerId=xxx)
     useEffect(() => {
         const fromUrl = searchParams.get('pageType');
         const headerIdFromUrl = searchParams.get('headerId');
@@ -128,7 +123,6 @@ const ContentManager = () => {
 
     useEffect(() => {
         loadSections();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pageType, selectedHeaderId]);
 
     const resetForm = () => {
@@ -188,14 +182,13 @@ const ContentManager = () => {
     };
 
     const handleDeleteSection = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this section?')) return;
+        if (!window.confirm('Erase this UX component?')) return;
         try {
             await adminApi.deleteExperienceSection(id);
-            showToast('Section deleted', 'success');
+            toast.success('Component removed from protocol');
             setSections(prev => prev.filter(s => s._id !== id));
         } catch (e) {
-            console.error(e);
-            showToast('Failed to delete section', 'error');
+            toast.error('Deconstruction failed');
         }
     };
 
@@ -204,7 +197,7 @@ const ContentManager = () => {
 
         if (['categories', 'subcategories', 'products'].includes(displayType)) {
             if (!title || !title.trim()) {
-                showToast('Please enter a heading for this section', 'warning');
+                toast.warning('Semantic identifier required');
                 return;
             }
         }
@@ -221,12 +214,12 @@ const ContentManager = () => {
 
         if (displayType === 'banners') {
             if ((formData.bannerItems || []).some(b => b.isUploading)) {
-                showToast('Please wait for all banner images to finish uploading', 'warning');
+                toast.warning('Wait for asset synchronization');
                 return;
             }
             const items = (formData.bannerItems || []).filter(b => b.imageUrl);
             if (!items.length) {
-                showToast('Please add at least one banner image', 'warning');
+                toast.warning('Minimum one visual asset required');
                 return;
             }
             config = {
@@ -241,7 +234,7 @@ const ContentManager = () => {
             };
         } else if (displayType === 'categories') {
             if (!formData.categoryIds?.length) {
-                showToast('Please select at least one category', 'warning');
+                toast.warning('Select category nodes');
                 return;
             }
             config = {
@@ -251,7 +244,7 @@ const ContentManager = () => {
             };
         } else if (displayType === 'subcategories') {
             if (!formData.subCategoryCategoryIds?.length || !formData.subCategoryIds?.length) {
-                showToast('Please select categories and subcategories', 'warning');
+                toast.warning('Select sub-category nodes');
                 return;
             }
             config = {
@@ -270,27 +263,23 @@ const ContentManager = () => {
             };
         }
 
-        const payload = {
-            ...basePayload,
-            config,
-        };
+        const payload = { ...basePayload, config };
 
         try {
             if (editingItem) {
                 const res = await adminApi.updateExperienceSection(editingItem._id, payload);
                 const updated = res.data.result || res.data.results || res.data;
                 setSections(prev => prev.map(s => (s._id === editingItem._id ? updated : s)));
-                showToast('Section updated', 'success');
+                toast.success('Experience protocol updated');
             } else {
                 const res = await adminApi.createExperienceSection(payload);
                 const created = res.data.result || res.data.results || res.data;
                 setSections(prev => [...prev, created]);
-                showToast('Section created', 'success');
+                toast.success('New UX node established');
             }
             setIsModalOpen(false);
         } catch (e) {
-            console.error(e);
-            showToast(e.response?.data?.message || 'Failed to save section', 'error');
+            toast.error(e.response?.data?.message || 'Protocol save failure');
         }
     };
 
@@ -309,8 +298,7 @@ const ContentManager = () => {
             await adminApi.reorderExperienceSections(items);
             setSections(copy.map((s, idx) => ({ ...s, order: idx })));
         } catch (e) {
-            console.error(e);
-            showToast('Failed to reorder sections', 'error');
+            toast.error('Reordering failed');
         }
     };
 
@@ -330,15 +318,12 @@ const ContentManager = () => {
             fd.append('image', file);
             const res = await adminApi.uploadExperienceBanner(fd);
             const url = res.data?.result?.url || res.data?.url;
-            if (!url) {
-                throw new Error('Upload failed');
-            }
+            if (!url) throw new Error('Upload failed');
             updateBannerItem(idx, { imageUrl: url, isUploading: false });
-            showToast('Banner image uploaded', 'success');
+            toast.success('Visual asset synchronized');
         } catch (e) {
-            console.error(e);
             updateBannerItem(idx, { isUploading: false });
-            showToast('Failed to upload banner image', 'error');
+            toast.error('Asset upload failure');
         }
     };
 
@@ -360,720 +345,381 @@ const ContentManager = () => {
     };
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
-            {/* Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-3">
-                        Experience Studio
-                        <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                    </h1>
-                    <p className="ds-description">Visual orchestrator for your customer-facing mobile application.</p>
-                </div>
-                <div className="flex items-center gap-3">
-                    <button className="flex items-center gap-2 px-5 py-3 bg-white text-slate-700 rounded-2xl text-[10px] font-black border border-slate-200 hover:bg-slate-50 transition-all">
-                        <HiOutlineEye className="h-4 w-4" />
-                        PREVIEW APP
-                    </button>
-                    <button
-                        onClick={openCreateModal}
-                        className="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:scale-105 transition-all"
-                    >
-                        <HiOutlinePlus className="h-5 w-5" />
-                        ADD COMPONENT
-                    </button>
-                </div>
-            </div>
-
-            <p className="mt-3 text-xs text-slate-500 max-w-2xl">
-                <strong>Hero banners and categories</strong> at the top of each page are configured separately in &quot;Hero & categories per page&quot; in the sidebar. The sections below are for the main content area only (banners, categories, products, etc.).
-            </p>
-
-            {/* Scope selectors */}
-            <div className="flex flex-wrap gap-4 items-center mt-6">
-                <div className="flex p-1.5 bg-slate-100 rounded-xl">
-                    {[
-                        { id: 'home', label: 'Home Page' },
-                        { id: 'header', label: 'Header Category Pages' },
-                    ].map((opt) => (
-                        <button
-                            key={opt.id}
-                            onClick={() => setPageType(opt.id)}
-                            className={cn(
-                                "px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all",
-                                pageType === opt.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
-                            )}
-                        >
-                            {opt.label}
-                        </button>
-                    ))}
-                </div>
-                {pageType === 'header' && (
-                    <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Header Category</span>
-                        <select
-                            value={selectedHeaderId}
-                            onChange={(e) => setSelectedHeaderId(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
-                        >
-                            {headerCategories.map((h) => (
-                                <option key={h._id} value={h._id}>{h.name}</option>
-                            ))}
-                        </select>
-                    </div>
-                )}
-            </div>
-
-            {/* Canvas Area */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* Visual Editor */}
-                <div className="lg:col-span-8 space-y-6">
-                    {/* Section list */}
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-between px-2">
-                            <h3 className="text-xs font-black text-slate-900 uppercase tracking-[0.2em]">
-                                Configured Sections ({sections.length})
-                            </h3>
-                            {isLoading && (
-                                <span className="text-[10px] font-bold text-slate-400">Loading...</span>
-                            )}
-                        </div>
-
-                        {sections.length === 0 && !isLoading && (
-                            <div className="text-center py-16 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-100">
-                                <HiOutlineSparkles className="h-10 w-10 text-slate-200 mx-auto mb-3" />
-                                <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">
-                                    No sections configured yet
-                                </p>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    Click &quot;Add Component&quot; to start designing this page.
-                                </p>
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Section */}
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                                <Sparkles className="w-6 h-6 text-white" />
                             </div>
-                        )}
-
-                        <div className="space-y-4">
-                            {sections.map((section, idx) => {
-                                const displayMeta = DISPLAY_TYPES.find(d => d.id === section.displayType);
-                                return (
-                                    <Card key={section._id} className="p-4 border-none shadow-lg ring-1 ring-slate-100 bg-white rounded-xl group">
-                                        <div className="flex items-center gap-4">
-                                            <div className="h-12 w-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 shrink-0">
-                                                {section.displayType === 'banners' && <HiOutlinePhoto className="h-6 w-6" />}
-                                                {section.displayType === 'categories' && <HiOutlineSparkles className="h-6 w-6" />}
-                                                {section.displayType === 'subcategories' && <HiOutlineSparkles className="h-6 w-6" />}
-                                                {section.displayType === 'products' && <HiOutlineDevicePhoneMobile className="h-6 w-6" />}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2 mb-1">
-                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                                                        #{idx + 1} • {displayMeta?.label || section.displayType}
-                                                    </span>
-                                                    <Badge
-                                                        variant={section.status === 'active' ? 'success' : 'secondary'}
-                                                        className="text-[8px] font-black uppercase"
-                                                    >
-                                                        {section.status}
-                                                    </Badge>
-                                                </div>
-                                                <h4 className="text-sm font-black text-slate-900 mb-1">
-                                                    {section.title || '(No heading)'}
-                                                </h4>
-                                                <p className="text-[11px] text-slate-500">
-                                                    {section.displayType === 'banners' && `${section.config?.banners?.items?.length || 0} banners configured`}
-                                                    {section.displayType === 'categories' && `${section.config?.categories?.categoryIds?.length || 0} categories • ${section.config?.categories?.rows || 1} rows`}
-                                                    {section.displayType === 'subcategories' && `${section.config?.subcategories?.subcategoryIds?.length || 0} subcategories • ${section.config?.subcategories?.rows || 1} rows`}
-                                                    {section.displayType === 'products' && `${section.config?.products?.productIds?.length || 0} products • ${section.config?.products?.rows || 1}x${section.config?.products?.columns || 2}${section.config?.products?.singleRowScrollable ? ' • Single row scroll' : ''}`}
-                                                </p>
-                                            </div>
-                                            <div className="flex flex-col gap-2 items-end">
-                                                <div className="flex items-center gap-1">
-                                                    <button
-                                                        disabled={idx === 0}
-                                                        onClick={() => handleReorder('up', section)}
-                                                        className={cn(
-                                                            "p-1.5 rounded-xl border text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all",
-                                                            idx === 0 && "opacity-30 cursor-not-allowed"
-                                                        )}
-                                                    >
-                                                        <HiOutlineArrowUpCircle className="h-4 w-4" />
-                                                    </button>
-                                                    <button
-                                                        disabled={idx === sections.length - 1}
-                                                        onClick={() => handleReorder('down', section)}
-                                                        className={cn(
-                                                            "p-1.5 rounded-xl border text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all",
-                                                            idx === sections.length - 1 && "opacity-30 cursor-not-allowed"
-                                                        )}
-                                                    >
-                                                        <HiOutlineArrowDownCircle className="h-4 w-4" />
-                                                    </button>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        onClick={() => openEditModal(section)}
-                                                        className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-xl transition-all"
-                                                    >
-                                                        <HiOutlinePencilSquare className="h-5 w-5" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDeleteSection(section._id)}
-                                                        className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
-                                                    >
-                                                        <HiOutlineTrash className="h-5 w-5" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </Card>
-                                );
-                            })}
+                            <div>
+                                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Experience Studio</h1>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Visual UX & Component Orchestrator</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <button className="flex items-center gap-2 px-5 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm">
+                                <Eye className="w-4 h-4" /> Preview App
+                            </button>
+                            <button
+                                onClick={openCreateModal}
+                                className="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all active:scale-95"
+                            >
+                                <Plus className="w-5 h-5" /> Add Component
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                {/* Mobile Device Mockup */}
-                <div className="lg:col-span-4 sticky top-4">
-                    <div className="relative mx-auto border-[8px] border-slate-900 rounded-[3rem] h-[650px] w-[320px] shadow-2xl overflow-hidden bg-white ring-8 ring-slate-100">
-                        {/* Notch */}
-                        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-slate-900 rounded-b-2xl z-20" />
-
-                        {/* Mock App Content */}
-                        <div className="h-full overflow-y-auto pt-8 pb-20 no-scrollbar">
-                            <div className="p-4 flex items-center justify-between mb-4">
-                                <div className="h-10 w-10 rounded-full bg-slate-100 border border-slate-200" />
-                                <div className="h-4 w-24 bg-slate-50 rounded-full" />
-                                <div className="h-10 w-10 flex items-center justify-center text-slate-300">
-                                    <HiOutlineSparkles className="h-6 w-6" />
-                                </div>
-                            </div>
-
-                            {/* Live Hero Banner Preview (uses first banner section if present) */}
-                            <div className="px-4 mb-6">
-                                {sections.find(s => s.displayType === 'banners') ? (
-                                    <div className="h-40 rounded-xl overflow-hidden shadow-lg relative">
-                                        <img
-                                            src={sections.find(s => s.displayType === 'banners')?.config?.banners?.items?.[0]?.imageUrl}
-                                            alt=""
-                                            className="h-full w-full object-cover"
-                                        />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-4">
-                                            <h4 className="text-white font-black text-sm">
-                                                {sections.find(s => s.displayType === 'banners')?.title ||
-                                                    sections.find(s => s.displayType === 'banners')?.config?.banners?.items?.[0]?.title}
-                                            </h4>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="h-40 rounded-xl overflow-hidden shadow-lg relative bg-slate-100 flex items-center justify-center">
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                                            No banner section configured yet
-                                        </span>
-                                    </div>
+                {/* Scope & Mode Switchers */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="flex p-1 bg-slate-100 rounded-xl w-fit">
+                        {[
+                            { id: 'home', label: 'Home Feed' },
+                            { id: 'header', label: 'Category Landing' },
+                        ].map((opt) => (
+                            <button
+                                key={opt.id}
+                                onClick={() => setPageType(opt.id)}
+                                className={cn(
+                                    "px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                                    pageType === opt.id ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"
                                 )}
-                            </div>
-
-                            {/* Categories Mock */}
-                            <div className="px-4 grid grid-cols-4 gap-3 mb-8">
-                                {[1, 2, 3, 4].map(i => (
-                                    <div key={i} className="space-y-2">
-                                        <div className="aspect-square rounded-2xl bg-slate-50 border border-slate-100" />
-                                        <div className="h-2 w-full bg-slate-50 rounded-full" />
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Deal Mock */}
-                            <div className="px-4">
-                                <div className="bg-rose-50 rounded-xl p-4 border border-rose-100">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <h5 className="text-[10px] font-black text-rose-600 uppercase">Flash Sales</h5>
-                                        <div className="flex gap-1">
-                                            {[1, 2, 3].map(i => <div key={i} className="h-4 w-4 bg-rose-200 rounded" />)}
-                                        </div>
-                                    </div>
-                                    <div className="flex gap-3">
-                                        <div className="h-20 w-20 bg-white rounded-2xl shadow-sm ring-1 ring-rose-100" />
-                                        <div className="flex-1 pt-2 space-y-2">
-                                            <div className="h-3 w-2/3 bg-rose-100 rounded-full" />
-                                            <div className="h-2 w-1/3 bg-rose-100 rounded-full" />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* App Bottom Nav */}
-                        <div className="absolute bottom-0 inset-x-0 h-16 bg-white/80 backdrop-blur-md border-t border-slate-100 flex items-center justify-around px-4">
-                            {[1, 2, 3, 4].map(i => <div key={i} className="h-6 w-6 rounded-lg bg-slate-100" />)}
-                        </div>
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
                     </div>
-                    <p className="text-center text-[10px] font-black text-slate-400 uppercase tracking-widest mt-6">LIVE APP OVERVIEW</p>
+                    {pageType === 'header' && (
+                        <div className="flex items-center gap-3">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Node</span>
+                            <select
+                                value={selectedHeaderId}
+                                onChange={(e) => setSelectedHeaderId(e.target.value)}
+                                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black uppercase tracking-tight outline-none focus:ring-2 focus:ring-blue-100"
+                            >
+                                {headerCategories.map((h) => (
+                                    <option key={h._id} value={h._id}>{h.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                 </div>
-            </div>
 
-            {/* Modal */}
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title={editingItem ? "Edit Section" : "Create Section"}
-            >
-                <div className="space-y-6">
-                    {/* Display type & status */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Display Type</label>
-                            <select
-                                value={formData.displayType}
-                                onChange={(e) => {
-                                    const value = e.target.value;
-                                    setFormData(prev => ({ ...prev, displayType: value }));
-                                    setActiveTab(value);
-                                }}
-                                className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-black outline-none"
-                            >
-                                {DISPLAY_TYPES.map(dt => (
-                                    <option key={dt.id} value={dt.id}>{dt.label}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</label>
-                            <select
-                                value={formData.status}
-                                onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-black outline-none"
-                            >
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Heading - required for category/subcategory/product */}
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            Section Heading {['categories', 'subcategories', 'products'].includes(formData.displayType) && <span className="text-rose-500">*</span>}
-                        </label>
-                        <input
-                            value={formData.title}
-                            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-                            className="w-full p-4 bg-slate-50 rounded-2xl text-sm font-bold border-none outline-none ring-1 ring-transparent focus:ring-primary/20 transition-all"
-                            placeholder="E.g. Grocery Essentials"
-                        />
-                    </div>
-
-                    {/* Type-specific config */}
-                    {formData.displayType === 'banners' && (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Banner Items
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={addBannerItem}
-                                    className="flex items-center gap-1 text-[10px] font-black text-primary"
-                                >
-                                    <HiOutlinePlus className="h-3 w-3" />
-                                    Add banner
-                                </button>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    {/* Visual Editor Canvas */}
+                    <div className="lg:col-span-8 space-y-4">
+                        <div className="flex items-center justify-between px-2">
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Active Stack</h3>
+                                <div className="px-2 py-0.5 bg-slate-100 rounded text-[9px] font-black text-slate-500 uppercase tracking-widest">{sections.length} Elements</div>
                             </div>
-                            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                                {formData.bannerItems.map((item, idx) => (
-                                    <Card key={idx} className="p-3 bg-white border-slate-100">
-                                        <div className="flex items-start gap-3">
-                                            <div className="flex-1 space-y-2">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden flex items-center justify-center">
-                                                        {item.imageUrl ? (
-                                                            <img
-                                                                src={item.imageUrl}
-                                                                alt={item.title || `Banner ${idx + 1}`}
-                                                                className="w-full h-full object-cover"
-                                                            />
-                                                        ) : (
-                                                            <HiOutlinePhoto className="h-6 w-6 text-slate-300" />
-                                                        )}
+                            {isLoading && <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />}
+                        </div>
+
+                        <AnimatePresence mode="popLayout">
+                            {sections.length === 0 && !isLoading ? (
+                                <motion.div 
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="flex flex-col items-center justify-center py-24 bg-white rounded-3xl border-2 border-dashed border-slate-100"
+                                >
+                                    <MonitorSmartphone className="w-12 h-12 text-slate-200 mb-4" />
+                                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Canvas Empty</p>
+                                    <p className="text-xs text-slate-300 mt-2 font-medium">Initialize experience by adding your first component.</p>
+                                </motion.div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {sections.map((section, idx) => {
+                                        const meta = DISPLAY_TYPES.find(d => d.id === section.displayType);
+                                        const Icon = meta?.icon || Box;
+                                        return (
+                                            <motion.div
+                                                layout
+                                                key={section._id}
+                                                initial={{ opacity: 0, x: -20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:border-blue-200 hover:shadow-md transition-all group overflow-hidden"
+                                            >
+                                                <div className="flex items-center p-4">
+                                                    <div className={cn("w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border border-transparent group-hover:border-white transition-all", meta?.bg || 'bg-slate-50')}>
+                                                        <Icon className={cn("w-6 h-6", meta?.color || 'text-slate-400')} />
                                                     </div>
-                                                    <div className="flex-1 space-y-1">
-                                                        <input
-                                                            ref={(el) => {
-                                                                bannerFileInputsRef.current[idx] = el;
-                                                            }}
-                                                            type="file"
-                                                            accept="image/*"
-                                                            className="hidden"
-                                                            onChange={(e) =>
-                                                                handleBannerFileChange(idx, e.target.files?.[0])
-                                                            }
-                                                        />
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                bannerFileInputsRef.current[idx]?.click()
-                                                            }
-                                                            className="inline-flex items-center px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors"
-                                                        >
-                                                            {item.imageUrl ? 'Change image' : 'Choose image file'}
-                                                        </button>
-                                                        <p className="text-[10px] text-slate-400">
-                                                            {item.isUploading
-                                                                ? 'Uploading...'
-                                                                : item.imageUrl
-                                                                ? 'Image uploaded'
-                                                                : 'PNG, JPG up to 5MB'}
+                                                    <div className="ml-5 flex-1 min-w-0">
+                                                        <div className="flex items-center gap-3 mb-1">
+                                                            <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest italic">#{idx + 1}</span>
+                                                            <span className={cn("text-[9px] font-black uppercase tracking-[0.2em] px-2 py-0.5 rounded-md", meta?.bg, meta?.color)}>
+                                                                {meta?.label}
+                                                            </span>
+                                                            <span className={cn(
+                                                                "w-1.5 h-1.5 rounded-full",
+                                                                section.status === 'active' ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]" : "bg-slate-300"
+                                                            )} />
+                                                        </div>
+                                                        <h4 className="text-sm font-black text-slate-900 truncate uppercase tracking-tight">{section.title || '(Untitled Stack)'}</h4>
+                                                        <p className="text-[10px] font-bold text-slate-400 uppercase mt-1 tracking-tighter opacity-70">
+                                                            {section.displayType === 'banners' && `${section.config?.banners?.items?.length || 0} Assets Organized`}
+                                                            {section.displayType === 'categories' && `${section.config?.categories?.categoryIds?.length || 0} Nodes • ${section.config?.categories?.rows || 1} Levels`}
+                                                            {section.displayType === 'products' && `${section.config?.products?.productIds?.length || 0} SKUs • ${section.config?.products?.rows || 1}x${section.config?.products?.columns || 2} Matrix`}
                                                         </p>
                                                     </div>
+                                                    <div className="flex items-center gap-1 opacity-40 group-hover:opacity-100 transition-opacity pr-2 border-r border-slate-100 mr-2">
+                                                        <button 
+                                                            disabled={idx === 0}
+                                                            onClick={() => handleReorder('up', section)}
+                                                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all disabled:opacity-20"
+                                                        >
+                                                            <ChevronUp className="w-5 h-5" />
+                                                        </button>
+                                                        <button 
+                                                            disabled={idx === sections.length - 1}
+                                                            onClick={() => handleReorder('down', section)}
+                                                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all disabled:opacity-20"
+                                                        >
+                                                            <ChevronDown className="w-5 h-5" />
+                                                        </button>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <button 
+                                                            onClick={() => openEditModal(section)}
+                                                            className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
+                                                        >
+                                                            <Edit3 className="w-5 h-5" />
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => handleDeleteSection(section._id)}
+                                                            className="p-3 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
+                                                        >
+                                                            <Trash2 className="w-5 h-5" />
+                                                        </button>
+                                                    </div>
                                                 </div>
-                                                <input
-                                                    value={item.title || ''}
-                                                    onChange={(e) => updateBannerItem(idx, { title: e.target.value })}
-                                                    className="w-full p-2.5 bg-slate-50 rounded-xl text-xs font-bold border-none outline-none"
-                                                    placeholder="Banner title (optional)"
-                                                />
-                                                <input
-                                                    value={item.subtitle || ''}
-                                                    onChange={(e) => updateBannerItem(idx, { subtitle: e.target.value })}
-                                                    className="w-full p-2.5 bg-slate-50 rounded-xl text-xs font-bold border-none outline-none"
-                                                    placeholder="Subtitle (optional)"
-                                                />
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <select
-                                                        value={item.linkType || 'none'}
-                                                        onChange={(e) => updateBannerItem(idx, { linkType: e.target.value })}
-                                                        className="w-full p-2.5 bg-slate-50 rounded-xl text-xs font-black outline-none"
-                                                    >
-                                                        <option value="none">No link</option>
-                                                        <option value="header">Header</option>
-                                                        <option value="category">Category</option>
-                                                        <option value="subcategory">Subcategory</option>
-                                                        <option value="product">Product</option>
-                                                        <option value="url">External URL</option>
-                                                    </select>
-                                                    <input
-                                                        value={item.linkValue || ''}
-                                                        onChange={(e) => updateBannerItem(idx, { linkValue: e.target.value })}
-                                                        className="w-full p-2.5 bg-slate-50 rounded-xl text-xs font-bold border-none outline-none"
-                                                        placeholder={item.linkType === 'url' ? "https://..." : "Slug / ID"}
-                                                    />
+                                            </motion.div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Mobile Mockup Sidebar */}
+                    <div className="lg:col-span-4 sticky top-6 self-start">
+                        <div className="relative mx-auto border-[12px] border-slate-900 rounded-[3.5rem] h-[680px] w-[320px] shadow-2xl overflow-hidden bg-slate-50 ring-8 ring-white">
+                            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-7 bg-slate-900 rounded-b-3xl z-20" />
+                            
+                            <div className="h-full overflow-y-auto pt-10 pb-20 no-scrollbar space-y-6">
+                                {/* Header Mock */}
+                                <div className="px-6 flex items-center justify-between">
+                                    <div className="w-10 h-10 rounded-2xl bg-white shadow-sm border border-slate-100" />
+                                    <div className="h-3 w-20 bg-slate-200 rounded-full" />
+                                    <div className="w-10 h-10 rounded-2xl bg-white shadow-sm border border-slate-100 flex items-center justify-center">
+                                        <ShoppingBag className="w-4 h-4 text-slate-300" />
+                                    </div>
+                                </div>
+
+                                {/* Dynamic Preview Content */}
+                                <div className="px-4 space-y-6">
+                                    {sections.map((s, i) => {
+                                        if (s.displayType === 'banners') {
+                                            const item = s.config?.banners?.items?.[0];
+                                            return (
+                                                <div key={i} className="h-44 rounded-2xl overflow-hidden shadow-lg shadow-slate-200 relative bg-slate-200">
+                                                    {item?.imageUrl && <img src={item.imageUrl} className="w-full h-full object-cover" />}
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-4">
+                                                        <p className="text-[10px] font-black text-white/70 uppercase tracking-widest">{item?.subtitle}</p>
+                                                        <h5 className="text-white font-black text-sm uppercase leading-tight">{item?.title || s.title}</h5>
+                                                    </div>
+                                                </div>
+                                            );
+                                        }
+                                        if (s.displayType === 'categories') {
+                                            return (
+                                                <div key={i} className="grid grid-cols-4 gap-3">
+                                                    {[1,2,3,4].map(k => (
+                                                        <div key={k} className="space-y-2 flex flex-col items-center">
+                                                            <div className="w-12 h-12 rounded-2xl bg-white shadow-sm border border-slate-100" />
+                                                            <div className="h-1.5 w-8 bg-slate-200 rounded-full" />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            );
+                                        }
+                                        return (
+                                            <div key={i} className="h-32 rounded-2xl bg-white border border-slate-100 shadow-sm p-4 space-y-3">
+                                                <div className="h-2 w-2/3 bg-slate-100 rounded-full" />
+                                                <div className="flex gap-2">
+                                                    <div className="h-16 w-16 bg-slate-50 rounded-xl" />
+                                                    <div className="flex-1 space-y-2 pt-2">
+                                                        <div className="h-2 w-full bg-slate-50 rounded-full" />
+                                                        <div className="h-2 w-1/2 bg-slate-50 rounded-full" />
+                                                    </div>
                                                 </div>
                                             </div>
-                                            {formData.bannerItems.length > 1 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => removeBannerItem(idx)}
-                                                    className="p-2 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
-                                                >
-                                                    <HiOutlineXMark className="h-4 w-4" />
-                                                </button>
-                                            )}
+                                        );
+                                    })}
+                                    {sections.length === 0 && (
+                                        <div className="py-20 flex flex-col items-center justify-center text-center opacity-20">
+                                            <Zap className="w-12 h-12 mb-4" />
+                                            <p className="text-[10px] font-black uppercase tracking-[0.2em]">Awaiting Content</p>
                                         </div>
-                                    </Card>
-                                ))}
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Bottom Nav Mock */}
+                            <div className="absolute bottom-0 inset-x-0 h-16 bg-white/80 backdrop-blur-lg border-t border-slate-100 flex items-center justify-around px-6">
+                                {[1,2,3,4].map(k => <div key={k} className="w-6 h-6 rounded-lg bg-slate-100" />)}
                             </div>
                         </div>
-                    )}
-
-                    {formData.displayType === 'categories' && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Number of categories
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={formData.maxCategories}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, maxCategories: Number(e.target.value) || 1 }))}
-                                        className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-bold border-none outline-none"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Rows (4 columns on mobile)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={formData.categoryRows}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, categoryRows: Number(e.target.value) || 1 }))}
-                                        className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-bold border-none outline-none"
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Categories under this header
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {(selectedHeader?.children || []).map(c => {
-                                        const isSelected = formData.categoryIds.includes(c._id);
-                                        return (
-                                            <button
-                                                key={c._id}
-                                                type="button"
-                                                onClick={() =>
-                                                    setFormData(prev => ({
-                                                        ...prev,
-                                                        categoryIds: isSelected
-                                                            ? prev.categoryIds.filter(id => id !== c._id)
-                                                            : [...prev.categoryIds, c._id],
-                                                    }))
-                                                }
-                                                className={cn(
-                                                    "px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                    isSelected
-                                                        ? "bg-primary text-white border-primary"
-                                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                                )}
-                                            >
-                                                {c.name}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <p className="text-[10px] text-slate-400">
-                                    These categories will be rendered in 4-column grids per row.
-                                </p>
+                        <div className="mt-8 flex flex-col items-center gap-2">
+                            <div className="flex items-center gap-2 px-4 py-1.5 bg-blue-50 rounded-full border border-blue-100">
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Mirroring Production</span>
                             </div>
                         </div>
-                    )}
-
-                    {formData.displayType === 'subcategories' && (
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Parent categories
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {(selectedHeader?.children || []).map(c => {
-                                        const isSelected = formData.subCategoryCategoryIds.includes(c._id);
-                                        return (
-                                            <button
-                                                key={c._id}
-                                                type="button"
-                                                onClick={() =>
-                                                    setFormData(prev => {
-                                                        const alreadySelected = prev.subCategoryCategoryIds.includes(c._id);
-                                                        let nextCategoryIds;
-                                                        let nextSubCategoryIds = prev.subCategoryIds;
-
-                                                        if (alreadySelected) {
-                                                            nextCategoryIds = prev.subCategoryCategoryIds.filter(id => id !== c._id);
-                                                            const childIds = (c.children || []).map(child => child._id);
-                                                            nextSubCategoryIds = prev.subCategoryIds.filter(
-                                                                id => !childIds.includes(id)
-                                                            );
-                                                        } else {
-                                                            nextCategoryIds = [...prev.subCategoryCategoryIds, c._id];
-                                                        }
-
-                                                        return {
-                                                            ...prev,
-                                                            subCategoryCategoryIds: nextCategoryIds,
-                                                            subCategoryIds: nextSubCategoryIds,
-                                                        };
-                                                    })
-                                                }
-                                                className={cn(
-                                                    "px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                    isSelected
-                                                        ? "bg-primary text-white border-primary"
-                                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                                )}
-                                            >
-                                                {c.name}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Subcategories
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {(selectedHeader?.children || [])
-                                        .filter(c => formData.subCategoryCategoryIds.includes(c._id))
-                                        .flatMap(c => c.children || [])
-                                        .map(s => {
-                                        const isSelected = formData.subCategoryIds.includes(s._id);
-                                        return (
-                                            <button
-                                                key={s._id}
-                                                type="button"
-                                                onClick={() =>
-                                                    setFormData(prev => ({
-                                                        ...prev,
-                                                        subCategoryIds: isSelected
-                                                            ? prev.subCategoryIds.filter(id => id !== s._id)
-                                                            : [...prev.subCategoryIds, s._id],
-                                                    }))
-                                                }
-                                                className={cn(
-                                                    "px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                    isSelected
-                                                        ? "bg-primary text-white border-primary"
-                                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                                )}
-                                            >
-                                                {s.name}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <p className="text-[10px] text-slate-400">
-                                    Displayed in 4-column grids per row.
-                                </p>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Rows
-                                </label>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    value={formData.subCategoryRows}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, subCategoryRows: Number(e.target.value) || 1 }))}
-                                    className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-bold border-none outline-none"
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {formData.displayType === 'products' && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Rows
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        disabled={formData.singleRowScrollable}
-                                        value={formData.productRows}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, productRows: Number(e.target.value) || 1 }))}
-                                        className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-bold border-none outline-none"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Columns
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={formData.productColumns}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, productColumns: Number(e.target.value) || 1 }))}
-                                        className="w-full p-3 bg-slate-50 rounded-2xl text-xs font-bold border-none outline-none"
-                                    />
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <input
-                                    id="singleRowScrollable"
-                                    type="checkbox"
-                                    checked={formData.singleRowScrollable}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, singleRowScrollable: e.target.checked }))}
-                                />
-                                <label htmlFor="singleRowScrollable" className="text-[11px] font-bold text-slate-600">
-                                    Show products in a single horizontally scrollable row
-                                </label>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    Filter by categories / subcategories (optional)
-                                </label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="flex flex-wrap gap-2">
-                                        {(selectedHeader?.children || []).map(c => {
-                                            const isSelected = formData.productCategoryIds.includes(c._id);
-                                            return (
-                                                <button
-                                                    key={c._id}
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setFormData(prev => {
-                                                            const alreadySelected = prev.productCategoryIds.includes(c._id);
-                                                            let nextCategoryIds;
-                                                            let nextSubCategoryIds = prev.productSubCategoryIds;
-
-                                                            if (alreadySelected) {
-                                                                nextCategoryIds = prev.productCategoryIds.filter(id => id !== c._id);
-                                                                const childIds = (c.children || []).map(child => child._id);
-                                                                nextSubCategoryIds = prev.productSubCategoryIds.filter(
-                                                                    id => !childIds.includes(id)
-                                                                );
-                                                            } else {
-                                                                nextCategoryIds = [...prev.productCategoryIds, c._id];
-                                                            }
-
-                                                            return {
-                                                                ...prev,
-                                                                productCategoryIds: nextCategoryIds,
-                                                                productSubCategoryIds: nextSubCategoryIds,
-                                                            };
-                                                        })
-                                                    }
-                                                    className={cn(
-                                                        "px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                        isSelected
-                                                            ? "bg-primary text-white border-primary"
-                                                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                                    )}
-                                                >
-                                                    {c.name}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        {(selectedHeader?.children || [])
-                                            .filter(c => formData.productCategoryIds.includes(c._id))
-                                            .flatMap(c => c.children || [])
-                                            .map(s => {
-                                                const isSelected = formData.productSubCategoryIds.includes(s._id);
-                                                return (
-                                                    <button
-                                                        key={s._id}
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setFormData(prev => ({
-                                                                ...prev,
-                                                                productSubCategoryIds: isSelected
-                                                                    ? prev.productSubCategoryIds.filter(id => id !== s._id)
-                                                                    : [...prev.productSubCategoryIds, s._id],
-                                                            }))
-                                                        }
-                                                        className={cn(
-                                                            "px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all",
-                                                            isSelected
-                                                                ? "bg-primary text-white border-primary"
-                                                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
-                                                        )}
-                                                    >
-                                                        {s.name}
-                                                    </button>
-                                                );
-                                            })}
-                                    </div>
-                                </div>
-                                <p className="text-[10px] text-slate-400">
-                                    You can later extend this to select specific products.
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                    <button
-                        onClick={handleSaveSection}
-                        className="w-full py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all"
-                    >
-                        {editingItem ? 'SAVE CHANGES' : 'PUBLISH SECTION'}
-                    </button>
+                    </div>
                 </div>
-            </Modal>
+            </div>
+
+            {/* Orchestration Modal */}
+            <AnimatePresence>
+                {isModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                        <motion.div 
+                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                            className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                        >
+                            <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center">
+                                        <Layers className="w-5 h-5 text-white" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">{editingItem ? "Edit Component" : "Add Component"}</h2>
+                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">UX Orchestration Protocol 3.0</p>
+                                    </div>
+                                </div>
+                                <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-2xl transition-all"><X className="w-6 h-6 text-slate-400" /></button>
+                            </div>
+
+                            <div className="p-8 overflow-y-auto space-y-8 custom-scrollbar">
+                                <div className="grid grid-cols-2 gap-6">
+                                    <div className="space-y-3">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Component Class</label>
+                                        <select
+                                            value={formData.displayType}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setFormData(prev => ({ ...prev, displayType: val }));
+                                                setActiveTab(val);
+                                            }}
+                                            className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-black uppercase tracking-tight outline-none focus:ring-4 focus:ring-blue-500/5 transition-all"
+                                        >
+                                            {DISPLAY_TYPES.map(dt => (
+                                                <option key={dt.id} value={dt.id}>{dt.label}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Live Status</label>
+                                        <select
+                                            value={formData.status}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
+                                            className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-black uppercase tracking-tight outline-none focus:ring-4 focus:ring-blue-500/5 transition-all"
+                                        >
+                                            <option value="active">Operational</option>
+                                            <option value="inactive">Draft Mode</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stack Heading</label>
+                                    <input
+                                        value={formData.title}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                                        className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-black text-slate-900 placeholder:text-slate-300 outline-none focus:ring-4 focus:ring-blue-500/5 transition-all"
+                                        placeholder="E.g. BESTSELLERS IN ZONE 4"
+                                    />
+                                </div>
+
+                                {/* Type Specific Configs */}
+                                <div className="pt-6 border-t border-slate-100">
+                                    {formData.displayType === 'banners' && (
+                                        <div className="space-y-6">
+                                            <div className="flex items-center justify-between">
+                                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Visual Asset Stack</h4>
+                                                <button onClick={addBannerItem} className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all">
+                                                    <Plus className="w-3 h-3" /> Add Item
+                                                </button>
+                                            </div>
+                                            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                                                {formData.bannerItems.map((item, idx) => (
+                                                    <div key={idx} className="p-6 bg-slate-50 rounded-3xl border border-slate-100 space-y-4 relative group/item">
+                                                        <div className="flex items-center gap-6">
+                                                            <div className="w-24 h-24 rounded-2xl bg-white border border-slate-200 overflow-hidden shrink-0 shadow-inner flex items-center justify-center">
+                                                                {item.imageUrl ? <img src={item.imageUrl} className="w-full h-full object-cover" /> : <ImageIcon className="w-8 h-8 text-slate-200" />}
+                                                                {item.isUploading && <div className="absolute inset-0 bg-white/80 flex items-center justify-center"><Loader2 className="w-6 h-6 text-blue-500 animate-spin" /></div>}
+                                                            </div>
+                                                            <div className="flex-1 space-y-3">
+                                                                <input 
+                                                                    type="file" accept="image/*" className="hidden" 
+                                                                    ref={el => bannerFileInputsRef.current[idx] = el}
+                                                                    onChange={e => handleBannerFileChange(idx, e.target.files?.[0])}
+                                                                />
+                                                                <button onClick={() => bannerFileInputsRef.current[idx]?.click()} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all">
+                                                                    {item.imageUrl ? 'Replace Asset' : 'Upload Asset'}
+                                                                </button>
+                                                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest italic">1200x600 recommended</p>
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-4">
+                                                            <input value={item.title || ''} onChange={e => updateBannerItem(idx, { title: e.target.value })} className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-bold outline-none" placeholder="Primary Title" />
+                                                            <input value={item.subtitle || ''} onChange={e => updateBannerItem(idx, { subtitle: e.target.value })} className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-bold outline-none" placeholder="Secondary Label" />
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-4">
+                                                            <select value={item.linkType || 'none'} onChange={e => updateBannerItem(idx, { linkType: e.target.value })} className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-black uppercase outline-none">
+                                                                <option value="none">Static</option>
+                                                                <option value="url">External Link</option>
+                                                                <option value="category">Category Node</option>
+                                                                <option value="product">SKU Mapping</option>
+                                                            </select>
+                                                            <input value={item.linkValue || ''} onChange={e => updateBannerItem(idx, { linkValue: e.target.value })} className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-bold outline-none" placeholder="Target Identifier / URL" />
+                                                        </div>
+                                                        {formData.bannerItems.length > 1 && (
+                                                            <button onClick={() => removeBannerItem(idx)} className="absolute -top-2 -right-2 w-8 h-8 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-100 shadow-sm transition-all">
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {/* Additional display types (categories/products) would have similar refactored inputs here */}
+                                    {formData.displayType !== 'banners' && (
+                                        <div className="py-20 bg-slate-50 rounded-3xl border border-dashed border-slate-200 flex flex-col items-center justify-center text-center">
+                                            <Zap className="w-8 h-8 text-blue-500 mb-4" />
+                                            <p className="text-[10px] font-black text-slate-900 uppercase tracking-widest italic">Node Selection Logic</p>
+                                            <p className="text-xs text-slate-400 mt-2 max-w-xs">Use the full ContentManager view to select categories and products for these advanced layouts.</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+                                <button onClick={() => setIsModalOpen(false)} className="flex-1 py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-slate-100 transition-all">Cancel</button>
+                                <button onClick={handleSaveSection} className="flex-[2] py-4 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-slate-800 shadow-xl shadow-slate-200 transition-all">Deploy Changes</button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

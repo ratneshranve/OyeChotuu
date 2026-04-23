@@ -718,7 +718,15 @@ export async function registerWebPushForCurrentModule(pathname = window.location
       const supported = await isSupported().catch(() => false);
       if (!supported) return;
 
-      const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+      const swUrl = new URL("/firebase-messaging-sw.js", window.location.origin);
+      swUrl.searchParams.set("apiKey", firebasePublicEnv.apiKey || "");
+      swUrl.searchParams.set("projectId", firebasePublicEnv.projectId || "");
+      swUrl.searchParams.set("appId", firebasePublicEnv.appId || "");
+      swUrl.searchParams.set("messagingSenderId", firebasePublicEnv.messagingSenderId || "");
+      if (firebasePublicEnv.authDomain) swUrl.searchParams.set("authDomain", firebasePublicEnv.authDomain);
+      if (firebasePublicEnv.storageBucket) swUrl.searchParams.set("storageBucket", firebasePublicEnv.storageBucket);
+
+      const registration = await navigator.serviceWorker.register(swUrl.toString());
       pushDebugLog(PUSH_DEBUG_PREFIX, "Service worker registered for push", {
         scope: registration.scope,
         moduleName,

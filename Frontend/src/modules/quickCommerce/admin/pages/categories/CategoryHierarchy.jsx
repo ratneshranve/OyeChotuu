@@ -165,7 +165,8 @@ const CategoryHierarchy = () => {
   };
 
   return (
-    <div className="h-[calc(100vh-100px)] flex flex-col gap-4 animate-in fade-in duration-500">
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+      <div className="max-w-7xl mx-auto h-[calc(100vh-140px)] flex flex-col gap-4 animate-in fade-in duration-500">
       {/* Top Bar */}
       <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-gray-100 shadow-sm shrink-0">
         <div>
@@ -360,6 +361,7 @@ const CategoryHierarchy = () => {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -1,23 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  HiOutlineArrowLeft,
-  HiOutlineArrowPath,
-  HiOutlineBuildingOffice2,
-  HiOutlineCalendarDays,
-  HiOutlineCheckBadge,
-  HiOutlineClock,
-  HiOutlineDocumentText,
-  HiOutlineEnvelope,
-  HiOutlineMapPin,
-  HiOutlinePhone,
-  HiOutlineShieldCheck,
-  HiOutlineTag,
-} from 'react-icons/hi2';
+  ChevronLeft, RefreshCw, Store, Calendar, BadgeCheck, Clock,
+  FileText, Mail, Phone, MapPin, ShieldCheck, Tag, Info, ExternalLink,
+  User, CheckCircle
+} from 'lucide-react';
 import { toast } from 'sonner';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
+import { cn } from '@/lib/utils';
 
 const formatDate = (value) => {
   if (!value) return 'N/A';
@@ -48,21 +38,10 @@ const SellerDetail = () => {
     setIsLoading(true);
     try {
       const response = await adminApi.getSellerRequests({ status: 'approved', limit: 500 });
-      const items =
-        response?.data?.result?.items ||
-        response?.data?.data?.items ||
-        response?.data?.result ||
-        [];
-
-      const matchedSeller = Array.isArray(items)
-        ? items.find((item) => String(item?._id || item?.id) === String(id))
-        : null;
-
+      const items = response?.data?.result?.items || response?.data?.data?.items || response?.data?.result || [];
+      const matchedSeller = Array.isArray(items) ? items.find((item) => String(item?._id || item?.id) === String(id)) : null;
       setSeller(matchedSeller || null);
-
-      if (!matchedSeller) {
-        toast.error('Approved seller not found');
-      }
+      if (!matchedSeller) toast.error('Approved seller not found');
     } catch (error) {
       setSeller(null);
       toast.error('Failed to load seller details');
@@ -71,13 +50,10 @@ const SellerDetail = () => {
     }
   };
 
-  useEffect(() => {
-    loadSeller();
-  }, [id]);
+  useEffect(() => { loadSeller(); }, [id]);
 
   const documentItems = useMemo(() => {
     if (!seller?.documents) return [];
-
     return [
       { label: 'GST Number', value: seller.documents.gstNumber },
       { label: 'PAN Number', value: seller.documents.panNumber },
@@ -88,240 +64,160 @@ const SellerDetail = () => {
 
   const detailCards = useMemo(() => {
     if (!seller) return [];
-
     return [
-      {
-        label: 'Business type',
-        value: seller.category || seller?.shopInfo?.businessType,
-        icon: HiOutlineTag,
-      },
-      {
-        label: 'Service zone',
-        value: seller?.shopInfo?.zoneName,
-        icon: HiOutlineMapPin,
-      },
-      {
-        label: 'Opening hours',
-        value: seller?.shopInfo?.openingHours,
-        icon: HiOutlineClock,
-      },
-      {
-        label: 'Service radius',
-        value: seller?.serviceRadius ? `${seller.serviceRadius} km` : '',
-        icon: HiOutlineShieldCheck,
-      },
+      { label: 'Business type', value: seller.category || seller?.shopInfo?.businessType, icon: Tag },
+      { label: 'Service zone', value: seller?.shopInfo?.zoneName, icon: MapPin },
+      { label: 'Opening hours', value: seller?.shopInfo?.openingHours, icon: Clock },
+      { label: 'Service radius', value: seller?.serviceRadius ? `${seller.serviceRadius} km` : '', icon: ShieldCheck },
     ];
   }, [seller]);
 
+  if (isLoading) {
+    return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50">
+            <div className="h-10 w-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-sm font-medium text-slate-500">Accessing store dossier...</p>
+        </div>
+    );
+  }
+
+  if (!seller) {
+      return (
+          <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 p-8 text-center">
+              <Store className="h-16 w-16 text-slate-300" />
+              <h2 className="text-xl font-bold text-slate-900">Store Not Found</h2>
+              <button onClick={() => navigate(-1)} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium">Return to Sellers</button>
+          </div>
+      );
+  }
+
   return (
-    <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-2 duration-700 pb-16">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/admin/quick-commerce/sellers/active')}
-            className="mt-1 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
-          >
-            <HiOutlineArrowLeft className="h-5 w-5" />
-          </button>
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <button onClick={() => navigate(-1)} className="p-2.5 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all text-slate-600 shadow-sm"><ChevronLeft className="h-5 w-5" /></button>
           <div>
-            <h1 className="ds-h1">Seller Store View</h1>
-            <p className="ds-description mt-0.5">
-              Quick-commerce store details only, without extra finance or platform data.
-            </p>
+            <h1 className="text-2xl font-bold text-slate-900">Seller Dossier</h1>
+            <p className="text-xs text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Quick Commerce Verified Partner</p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={loadSeller}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-white"
-        >
-          <HiOutlineArrowPath className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <button onClick={loadSeller} className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 shadow-sm"><RefreshCw className="h-4 w-4" /> Refresh Data</button>
       </div>
 
-      {isLoading ? (
-        <Card className="border-none p-10 text-center shadow-xl ring-1 ring-slate-100">
-          <div className="flex flex-col items-center gap-3 text-slate-400">
-            <HiOutlineArrowPath className="h-10 w-10 animate-spin" />
-            <p className="text-sm font-semibold text-slate-500">Loading seller store details...</p>
-          </div>
-        </Card>
-      ) : !seller ? (
-        <Card className="border-none p-10 text-center shadow-xl ring-1 ring-slate-100">
-          <div className="flex flex-col items-center gap-3 text-slate-400">
-            <HiOutlineBuildingOffice2 className="h-10 w-10" />
-            <p className="text-sm font-semibold text-slate-600">This approved seller could not be found.</p>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/quick-commerce/sellers/active')}
-              className="mt-2 rounded-xl bg-slate-900 px-4 py-2 text-[11px] font-bold text-white"
-            >
-              Back to active sellers
-            </button>
-          </div>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.25fr_0.75fr]">
-          <div className="space-y-6">
-            <Card className="border-none p-6 shadow-xl ring-1 ring-slate-100">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                    <HiOutlineBuildingOffice2 className="h-8 w-8" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-2xl font-black text-slate-900">
-                        {seller.shopName || 'Unnamed store'}
-                      </h2>
-                      <Badge variant="success" className="text-[10px] font-bold uppercase">
-                        {seller.status || 'approved'}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-slate-500">
-                      Owner: {infoValue(seller.ownerName)}
-                    </p>
-                    <p className="mt-2 text-sm text-slate-500">
-                      {infoValue(seller.location, 'Store address not added yet')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-100">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">
-                    Approved on
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-emerald-900">
-                    {formatDate(seller.approvedAt || seller.applicationDate)}
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {detailCards.map((item) => (
-                <Card key={item.label} className="border-none p-5 shadow-sm ring-1 ring-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-50 text-slate-600">
-                      <item.icon className="h-5 w-5" />
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* Left Column */}
+        <div className="xl:col-span-2 space-y-6">
+            {/* Primary Profile Card */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="h-24 bg-gradient-to-r from-orange-400 to-orange-600"></div>
+                <div className="px-8 pb-8">
+                    <div className="relative -mt-12 flex items-end justify-between gap-6 mb-6">
+                        <div className="h-24 w-24 rounded-2xl bg-white p-1.5 shadow-xl border border-slate-200">
+                            <div className="w-full h-full rounded-xl bg-orange-50 flex items-center justify-center font-bold text-orange-600 text-3xl">{seller.shopName?.[0] || 'S'}</div>
+                        </div>
+                        <div className="flex items-center gap-2 mb-2">
+                            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5"><CheckCircle className="w-3.5 h-3.5" /> {seller.status || 'Verified'}</span>
+                            <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold uppercase tracking-wider">Partner since {new Date(seller.createdAt).getFullYear()}</span>
+                        </div>
                     </div>
                     <div>
-                      <p className="ds-label">{item.label}</p>
-                      <p className="mt-1 text-sm font-bold text-slate-900">
-                        {infoValue(item.value)}
-                      </p>
+                        <h2 className="text-3xl font-bold text-slate-900 leading-none">{seller.shopName || 'Unnamed Store'}</h2>
+                        <div className="flex items-center gap-4 mt-3">
+                            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600"><User className="w-4 h-4 text-slate-400" /> {infoValue(seller.ownerName)}</div>
+                            <div className="h-1 w-1 rounded-full bg-slate-300"></div>
+                            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600"><MapPin className="w-4 h-4 text-slate-400" /> {infoValue(seller.shopInfo?.zoneName)}</div>
+                        </div>
+                        <div className="mt-6 p-4 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <Info className="w-5 h-5 text-blue-500" />
+                                <p className="text-xs font-semibold text-slate-600">{infoValue(seller.location, 'No precise location coordinates registered.')}</p>
+                            </div>
+                            <button className="text-blue-600 hover:underline text-xs font-bold flex items-center gap-1"><ExternalLink className="w-3 h-3" /> View on Maps</button>
+                        </div>
                     </div>
-                  </div>
-                </Card>
-              ))}
+                </div>
             </div>
 
-            <Card className="border-none p-6 shadow-xl ring-1 ring-slate-100">
-              <div className="flex items-center gap-2">
-                <HiOutlineDocumentText className="h-5 w-5 text-slate-500" />
-                <h3 className="text-lg font-black text-slate-900">Store documents</h3>
-              </div>
-
-              {documentItems.length ? (
-                <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {documentItems.map((doc) => (
-                    <div key={doc.label} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                        {doc.label}
-                      </p>
-                      <p className="mt-1 break-all text-sm font-bold text-slate-800">{doc.value}</p>
+            {/* Verification Documents */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div className="flex items-center gap-2 mb-6">
+                    <FileText className="h-5 w-5 text-blue-500" />
+                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Compliance & Documents</h3>
+                </div>
+                {documentItems.length ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {documentItems.map((doc) => (
+                            <div key={doc.label} className="p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-slate-200 transition-all">
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{doc.label}</p>
+                                <p className="text-sm font-bold text-slate-800 break-all">{doc.value}</p>
+                            </div>
+                        ))}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-4 text-sm font-semibold text-slate-500">
-                  No store verification documents were added yet.
-                </p>
-              )}
-            </Card>
-          </div>
-
-          <div className="space-y-6">
-            <Card className="border-none p-6 shadow-xl ring-1 ring-slate-100">
-              <h3 className="text-lg font-black text-slate-900">Contact details</h3>
-              <div className="mt-5 space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
-                    <HiOutlineEnvelope className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="ds-label">Email</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
-                      {infoValue(seller.email)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
-                    <HiOutlinePhone className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="ds-label">Phone</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
-                      {infoValue(seller.phone)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
-                    <HiOutlineMapPin className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="ds-label">Store address</p>
-                    <p className="mt-1 text-sm font-bold leading-6 text-slate-900">
-                      {infoValue(seller.location, 'Location not added')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            <Card className="border-none p-6 shadow-xl ring-1 ring-slate-100">
-              <h3 className="text-lg font-black text-slate-900">Approval summary</h3>
-              <div className="mt-5 space-y-4">
-                <div className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
-                  <div className="flex items-center gap-2">
-                    <HiOutlineCheckBadge className="h-5 w-5 text-emerald-700" />
-                    <p className="text-sm font-black text-emerald-900">Seller approved</p>
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-emerald-800">
-                    This store can access the quick seller dashboard.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
-                  <div className="flex items-start gap-3">
-                    <HiOutlineCalendarDays className="mt-0.5 h-5 w-5 text-slate-500" />
-                    <div>
-                      <p className="ds-label">Application date</p>
-                      <p className="mt-1 text-sm font-bold text-slate-900">
-                        {formatDate(seller.applicationDate)}
-                      </p>
+                ) : (
+                    <div className="py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                        <p className="text-xs font-medium text-slate-400">No verification documents on file.</p>
                     </div>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
-                  <p className="ds-label">Admin notes</p>
-                  <p className="mt-1 text-sm font-semibold leading-6 text-slate-700">
-                    {infoValue(seller.approvalNotes, 'No approval notes added.')}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </div>
+                )}
+            </div>
         </div>
-      )}
+
+        {/* Right Column */}
+        <div className="space-y-6">
+            {/* Contact Information */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-6">Communication</h3>
+                <div className="space-y-5">
+                    <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0 text-blue-600"><Mail className="w-5 h-5" /></div>
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</p>
+                            <p className="text-sm font-bold text-slate-900 mt-0.5">{infoValue(seller.email)}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0 text-emerald-600"><Phone className="w-5 h-5" /></div>
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</p>
+                            <p className="text-sm font-bold text-slate-900 mt-0.5">{infoValue(seller.phone)}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Operational Metrics */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-6">Operational Info</h3>
+                <div className="space-y-4">
+                    {detailCards.map((item) => (
+                        <div key={item.label} className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                            <div className="flex items-center gap-3">
+                                <item.icon className="w-4 h-4 text-slate-400" />
+                                <span className="text-xs font-bold text-slate-500">{item.label}</span>
+                            </div>
+                            <span className="text-xs font-bold text-slate-900">{infoValue(item.value)}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* System Log */}
+            <div className="bg-blue-50 rounded-2xl border border-blue-100 p-6">
+                <h3 className="text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-4 flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> System Audit</h3>
+                <div className="space-y-4">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Approved At</span>
+                        <span className="text-xs font-bold text-blue-900">{formatDate(seller.approvedAt || seller.applicationDate)}</span>
+                    </div>
+                    <div className="pt-3 border-t border-blue-100">
+                        <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1 block">Admin Notes</span>
+                        <p className="text-xs font-semibold text-blue-800 leading-relaxed italic">"{infoValue(seller.approvalNotes, 'No internal logs registered.')}"</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+      </div>
     </div>
   );
 };

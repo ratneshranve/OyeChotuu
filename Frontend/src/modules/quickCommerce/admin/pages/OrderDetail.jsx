@@ -1,38 +1,17 @@
-// Ultimate Order Intelligence Dossier
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
 import {
-    ChevronLeft,
-    Box,
-    Truck,
-    User,
-    Building2,
-    Calendar,
-    Clock,
-    ShoppingBag,
-    Printer,
-    Download,
-    Mail,
-    Phone,
-    Copy,
-    CreditCard,
-    AlertCircle,
-    Package,
-    Navigation,
-    Store,
-    Info,
-    MapPin
+    ChevronLeft, Box, Truck, User, Calendar, Clock, Printer,
+    Download, Mail, Phone, Copy, CreditCard, AlertCircle,
+    Package, Navigation, Store, Info, MapPin, Eye, ExternalLink
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useToast } from '@shared/components/ui/Toast';
+import { toast } from 'sonner';
 
 const OrderDetail = () => {
     const { orderId } = useParams();
     const navigate = useNavigate();
-    const { showToast } = useToast();
     const [order, setOrder] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -44,7 +23,7 @@ const OrderDetail = () => {
                 setOrder(response.data.result);
             }
         } catch (error) {
-            showToast("Failed to load order details", "error");
+            toast.error("Failed to load order details");
         } finally {
             setIsLoading(false);
         }
@@ -53,363 +32,292 @@ const OrderDetail = () => {
     const handleStatusUpdate = async (newStatus) => {
         try {
             await adminApi.updateOrderStatus(orderId, { status: newStatus });
-            showToast(`Order status updated to ${newStatus}`, "success");
-            fetchDetail(); // Refresh data
+            toast.success(`Order status updated to ${newStatus}`);
+            fetchDetail();
         } catch (error) {
-            console.error("Failed to update status:", error);
-            showToast("Failed to update status", "error");
+            toast.error("Failed to update status");
         }
     };
 
     useEffect(() => {
-        if (orderId) {
-            fetchDetail();
-        }
+        if (orderId) fetchDetail();
     }, [orderId]);
 
     const getStatusStyles = (status) => {
-        switch (status.toLowerCase()) {
-            case 'pending': return 'bg-amber-100 text-amber-600 border-amber-200';
-            case 'confirmed': return 'bg-blue-100 text-blue-600 border-blue-200';
-            case 'packed': return 'bg-indigo-100 text-indigo-600 border-indigo-200';
-            case 'out_for_delivery': return 'bg-purple-100 text-purple-600 border-purple-200';
-            case 'delivered': return 'bg-emerald-100 text-emerald-600 border-emerald-200';
-            case 'cancelled': return 'bg-rose-100 text-rose-600 border-rose-200';
-            default: return 'bg-slate-100 text-slate-600 border-slate-200';
+        const s = status?.toLowerCase() || '';
+        switch (s) {
+            case 'pending': return 'bg-amber-100 text-amber-700 border-amber-200';
+            case 'confirmed': return 'bg-blue-100 text-blue-700 border-blue-200';
+            case 'packed': return 'bg-indigo-100 text-indigo-700 border-indigo-200';
+            case 'out_for_delivery': return 'bg-purple-100 text-purple-700 border-purple-200';
+            case 'delivered': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+            case 'cancelled': return 'bg-rose-100 text-rose-700 border-rose-200';
+            default: return 'bg-slate-100 text-slate-700 border-slate-200';
         }
-    };
-
-    const copyToClipboard = (text, label) => {
-        if (!text) return;
-        navigator.clipboard.writeText(text);
-        showToast(`${label} copied to internal clipboard`, 'success');
     };
 
     if (isLoading) {
         return (
             <div className="min-h-[400px] flex flex-col items-center justify-center gap-4">
-                <div className="h-12 w-12 border-4 border-fuchsia-600 border-t-transparent rounded-full animate-spin"></div>
-                <p className="text-xs font-black text-slate-400 uppercase tracking-[4px]">Accessing Intelligence...</p>
+                <div className="h-10 w-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <p className="text-sm font-medium text-slate-500">Loading order details...</p>
             </div>
         );
     }
 
     if (!order) {
         return (
-            <div className="min-h-[400px] flex flex-col items-center justify-center gap-4 text-center p-8">
-                <AlertCircle className="h-16 w-16 text-rose-200" />
-                <h2 className="text-xl font-black text-slate-900 uppercase">Order Node Not Found</h2>
-                <button onClick={() => navigate(-1)} className="ds-btn ds-btn-md bg-slate-900 text-white mt-4">Return to List</button>
+            <div className="min-h-[400px] flex flex-col items-center justify-center gap-4 text-center p-8 bg-slate-50">
+                <AlertCircle className="h-12 w-12 text-slate-300" />
+                <h2 className="text-lg font-bold text-slate-900">Order Not Found</h2>
+                <button onClick={() => navigate(-1)} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium">Return to List</button>
             </div>
         );
     }
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
-            {/* Control Bar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen space-y-6">
+            {/* Header Section */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => navigate(-1)}
-                        className="p-3 bg-white ring-1 ring-slate-200 rounded-2xl hover:bg-slate-50 transition-all text-slate-400 group"
+                        className="p-2.5 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all text-slate-600 shadow-sm"
                     >
-                        <ChevronLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
+                        <ChevronLeft className="h-5 w-5" />
                     </button>
                     <div>
                         <div className="flex items-center gap-3">
-                            <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Order #{order.orderId}</h1>
-                            <div className="relative inline-block w-44">
+                            <h1 className="text-xl font-bold text-slate-900">Order #{order.orderId}</h1>
+                            <div className="relative">
                                 <select
                                     value={order.status}
                                     onChange={(e) => handleStatusUpdate(e.target.value)}
                                     className={cn(
-                                        "w-full text-[10px] pl-3 pr-8 py-1.5 rounded-xl font-black uppercase tracking-widest border appearance-none cursor-pointer focus:ring-2 focus:ring-offset-1 transition-all outline-none shadow-sm",
+                                        "text-[10px] pl-3 pr-8 py-1 rounded-lg font-bold uppercase tracking-wider border appearance-none cursor-pointer focus:outline-none transition-all shadow-sm",
                                         getStatusStyles(order.status)
                                     )}
                                 >
-                                    <option value="pending">Pending</option>
-                                    <option value="confirmed">Confirmed</option>
-                                    <option value="packed">Packed</option>
-                                    <option value="out_for_delivery">Out for Delivery</option>
-                                    <option value="delivered">Delivered</option>
-                                    <option value="cancelled">Cancelled</option>
+                                    {['pending', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'].map(s => (
+                                        <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+                                    ))}
                                 </select>
-                                <Info className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 pointer-events-none opacity-60" />
+                                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 opacity-50" />
                             </div>
                         </div>
-                        <p className="text-[11px] font-bold text-slate-400 mt-1 uppercase tracking-widest flex items-center gap-2">
-                            <Calendar className="h-3.5 w-3.5" />
-                            {new Date(order.createdAt).toLocaleDateString()} • <Clock className="h-3.5 w-3.5 ml-1" /> {new Date(order.createdAt).toLocaleTimeString()}
-                        </p>
+                        <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500 font-medium">
+                            <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> {new Date(order.createdAt).toLocaleDateString()}</span>
+                            <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <button className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm">
-                        <Printer className="h-4 w-4 text-slate-400" />
-                        Print Invoice
+                <div className="flex items-center gap-2">
+                    <button className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition-all shadow-sm">
+                        <Printer className="h-4 w-4" />
+                        Print
                     </button>
-                    <button className="flex items-center gap-2 px-5 py-3 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all shadow-xl active:scale-95">
-                        <Download className="h-4 w-4 text-emerald-400" />
-                        Export Intelligence
+                    <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-all shadow-md shadow-blue-100">
+                        <Download className="h-4 w-4" />
+                        Invoice
                     </button>
                 </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Left Column */}
+                {/* Left Column - Items and Totals */}
                 <div className="lg:col-span-2 space-y-6">
-                    {/* Items Section */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
-                        <div className="p-6 border-b border-slate-50 bg-slate-50/30 flex items-center justify-between">
-                            <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-3">
-                                <Box className="h-4 w-4 text-indigo-500" />
-                                Items in Order
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <Box className="h-4 w-4 text-blue-500" />
+                                Order Items
                             </h3>
-                            <Badge className="bg-indigo-50 text-indigo-700 border-none text-[9px] font-black">{order.items.length} ITEMS</Badge>
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold uppercase">{order.items?.length || 0} Items</span>
                         </div>
-                        <div className="p-0 overflow-x-auto">
-                            <table className="w-full text-left border-collapse">
-                                <thead>
-                                    <tr className="bg-slate-50/50">
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Product Node</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Unit Price</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Qty</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Aggregate</th>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead className="bg-slate-50/50">
+                                    <tr>
+                                        <th className="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Item Details</th>
+                                        <th className="px-6 py-3 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wider">Price</th>
+                                        <th className="px-6 py-3 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wider">Qty</th>
+                                        <th className="px-6 py-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
-                                    {order.items.map((item) => (
-                                        <tr key={item._id} className="group hover:bg-slate-50/30 transition-all">
-                                            <td className="px-6 py-5">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="h-14 w-14 bg-slate-50 rounded-2xl flex items-center justify-center ds-h1 shadow-inner border border-slate-100 group-hover:scale-110 transition-transform overflow-hidden">
+                                <tbody className="divide-y divide-slate-100">
+                                    {order.items?.map((item) => (
+                                        <tr key={item._id} className="hover:bg-slate-50/50 transition-colors">
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-12 w-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                                                         {item.image ? (
                                                             <img src={item.image} alt="" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <Package className="h-6 w-6 text-slate-200" />
-                                                        )}
+                                                        ) : <Package className="h-5 w-5 text-slate-300" />}
                                                     </div>
                                                     <div>
-                                                        <h4 className="text-sm font-black text-slate-900">{item.name}</h4>
-                                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">ID: {item.product?._id || item.product}</p>
+                                                        <p className="text-sm font-bold text-slate-900">{item.name}</p>
+                                                        <p className="text-[10px] font-medium text-slate-400 mt-0.5 uppercase tracking-widest">SKU: {item.product?._id?.slice(-6).toUpperCase() || 'N/A'}</p>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-5 text-center text-sm font-bold text-slate-600">₹{item.price}</td>
-                                            <td className="px-6 py-5 text-center">
-                                                <span className="bg-slate-100 px-3 py-1 rounded-lg text-xs font-black text-slate-700">x{item.quantity}</span>
+                                            <td className="px-6 py-4 text-center text-sm font-semibold text-slate-600">₹{item.price}</td>
+                                            <td className="px-6 py-4 text-center">
+                                                <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">x{item.quantity}</span>
                                             </td>
-                                            <td className="px-6 py-5 text-right text-sm font-black text-slate-900">₹{item.price * item.quantity}</td>
+                                            <td className="px-6 py-4 text-right text-sm font-bold text-slate-900">₹{item.price * item.quantity}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
-                        <div className="p-4 bg-slate-50/50 flex flex-col items-end gap-3 text-right">
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Subtotal</span>
-                                <span className="text-sm font-black text-slate-700">₹{order.pricing?.subtotal || 0}</span>
-                            </div>
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Delivery Fee</span>
-                                <span className="text-sm font-bold text-emerald-600">₹{order.pricing?.deliveryFee || 0}</span>
-                            </div>
-                            <div className="h-px w-full max-w-[240px] bg-slate-200 my-2" />
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-xs font-black text-slate-900 uppercase tracking-tight">Total Payable</span>
-                                <span className="text-2xl font-black text-fuchsia-600">₹{order.pricing?.total || 0}</span>
+                        <div className="p-6 bg-slate-50/50 flex justify-end">
+                            <div className="w-full max-w-[280px] space-y-3">
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-slate-500 font-medium">Subtotal</span>
+                                    <span className="text-slate-900 font-bold">₹{order.pricing?.subtotal || 0}</span>
+                                </div>
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-slate-500 font-medium">Delivery Fee</span>
+                                    <span className="text-emerald-600 font-bold">₹{order.pricing?.deliveryFee || 0}</span>
+                                </div>
+                                <div className="h-px bg-slate-200" />
+                                <div className="flex justify-between">
+                                    <span className="text-sm font-bold text-slate-900">Total Amount</span>
+                                    <span className="text-lg font-bold text-blue-600">₹{order.pricing?.total || 0}</span>
+                                </div>
+                                <div className="pt-2">
+                                    <div className="flex items-center justify-between px-3 py-2 bg-blue-50 border border-blue-100 rounded-lg">
+                                        <div className="flex items-center gap-2">
+                                            <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+                                            <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">{order.payment?.method || 'CASH'}</span>
+                                        </div>
+                                        <span className={cn(
+                                            "text-[9px] font-bold uppercase px-1.5 py-0.5 rounded",
+                                            order.payment?.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                                        )}>{order.payment?.status || 'PENDING'}</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </Card>
+                    </div>
 
-                    {/* Shop Details */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl p-6">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                            <Store className="h-4 w-4" />
-                            Shop Node Information
-                        </h4>
+                    {/* Store Card */}
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <Store className="h-4 w-4 text-orange-500" />
+                                Store Information
+                            </h3>
+                            <button className="p-1.5 rounded-lg hover:bg-slate-50 text-blue-600 transition-all"><ExternalLink className="w-4 h-4" /></button>
+                        </div>
                         <div className="flex items-center gap-4">
-                            <div className="h-16 w-16 bg-orange-50 rounded-2xl flex items-center justify-center ds-h2 font-black text-orange-600 uppercase">
+                            <div className="h-14 w-14 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center font-bold text-orange-600 text-xl">
                                 {order.seller?.shopName?.[0] || 'S'}
                             </div>
-                            <div className="text-left">
-                                <h3 className="text-lg font-black text-slate-900 leading-tight">{order.seller?.shopName || 'Unknown Shop'}</h3>
-                                <p className="text-xs font-bold text-emerald-600 uppercase tracking-tighter">Verified Anchor Partner</p>
-                                <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest">OWNER: {order.seller?.name}</p>
-                            </div>
-                        </div>
-                    </Card>
-
-                    {/* Logistical Nodes */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6">
-                        <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-8 flex items-center gap-3">
-                            <Navigation className="h-4 w-4 text-emerald-500" />
-                            Logistical Real-time State
-                        </h3>
-                        <div className="space-y-6 relative ml-4">
-                            <div className="absolute top-0 bottom-0 left-[7.5px] w-0.5 bg-slate-100" />
-                            <div className="flex gap-6 relative">
-                                <div className="h-4 w-4 rounded-full ring-4 ring-white z-10 mt-1 bg-emerald-500 shadow-lg shadow-emerald-200" />
-                                <div className="flex-1 pb-4">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <h4 className="text-xs font-black uppercase tracking-tight text-slate-900">
-                                            Status: {order.status.replace(/_/g, ' ')}
-                                        </h4>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(order.updatedAt).toLocaleTimeString()}</span>
-                                    </div>
-                                    <p className="text-[11px] font-bold text-slate-400 leading-relaxed italic">"System verified current logistical state as {order.status}."</p>
+                            <div>
+                                <h4 className="text-base font-bold text-slate-900 leading-tight">{order.seller?.shopName || 'Unknown Store'}</h4>
+                                <p className="text-xs text-slate-500 mt-0.5">Owner: {order.seller?.name || 'N/A'}</p>
+                                <div className="flex items-center gap-3 mt-2">
+                                    <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400"><Phone className="w-3 h-3" /> {order.seller?.phone || 'N/A'}</span>
                                 </div>
                             </div>
                         </div>
-                    </Card>
+                    </div>
                 </div>
 
-                {/* Right Column */}
+                {/* Right Column - Customer and Delivery */}
                 <div className="space-y-6">
-                    {/* Customer Node */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl p-6">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                            <User className="h-4 w-4" />
-                            Customer Node Information
-                        </h4>
-                        <div className="flex items-center gap-4">
-                            <div className="h-16 w-16 bg-indigo-50 rounded-2xl flex items-center justify-center ds-h2 font-black text-indigo-600 uppercase">
-                                {order.customer?.name?.split(" ").map((n) => n[0]).join("") || "C"}
+                    {/* Customer Card */}
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-6 flex items-center gap-2">
+                            <User className="h-4 w-4 text-blue-500" />
+                            Customer Details
+                        </h3>
+                        <div className="flex items-center gap-4 mb-6">
+                            <div className="h-14 w-14 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-blue-600 text-xl">
+                                {order.customer?.name?.[0] || 'C'}
                             </div>
-                            <div className="text-left">
-                                <h3 className="text-lg font-black text-slate-900 leading-tight">
-                                    {order.customer?.name}
-                                </h3>
-                                <p className="text-xs font-bold text-slate-400">
-                                    Node ID: {order.customer?._id}
-                                </p>
+                            <div>
+                                <h4 className="text-base font-bold text-slate-900 leading-tight">{order.customer?.name || 'Walk-in Customer'}</h4>
+                                <p className="text-xs text-slate-500 mt-0.5">ID: {order.customer?._id?.slice(-8) || 'N/A'}</p>
                             </div>
                         </div>
-                        <div className="space-y-6 text-left mt-6">
-                            <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-400 flex items-center gap-3">
-                                    <Mail className="h-3.5 w-3.5" /> {order.customer?.email}
-                                </span>
-                                <span className="text-[10px] font-bold text-slate-400 flex items-center gap-3">
-                                    <Phone className="h-3.5 w-3.5" /> {order.customer?.phone}
-                                </span>
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-3 text-sm">
+                                <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center shrink-0"><Mail className="w-4 h-4 text-slate-400" /></div>
+                                <span className="text-slate-600 font-medium truncate">{order.customer?.email || 'No email provided'}</span>
                             </div>
-                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                                <div className="flex items-center justify-between gap-2 mb-1">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Destination Protocol
-                                    </span>
-                                    {order?.address?.location &&
-                                        typeof order.address.location.lat === "number" &&
-                                        typeof order.address.location.lng === "number" && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const { lat, lng } = order.address.location;
-                                                    window.open(
-                                                        `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-                                                        "_blank",
-                                                    );
-                                                }}
-                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-primary hover:bg-primary/5 transition-colors"
-                                            >
-                                                <MapPin className="h-3 w-3" />
-                                                Open in Maps
-                                            </button>
-                                        )}
-                                </div>
-                                <p className="text-xs font-bold text-slate-600 leading-relaxed italic">
-                                    "{order.address?.address}, {order.address?.landmark}, {order.address?.city}"
-                                </p>
+                            <div className="flex items-center gap-3 text-sm">
+                                <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center shrink-0"><Phone className="w-4 h-4 text-slate-400" /></div>
+                                <span className="text-slate-600 font-medium">{order.customer?.phone || 'No phone provided'}</span>
                             </div>
-                            {order.address?.type === "Other" &&
-                                (order.address?.name || order.address?.phone) && (
-                                    <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 space-y-2">
-                                        <div className="flex items-center justify-between gap-2 mb-1">
-                                            <span className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">
-                                                Recipient (Order For Someone Else)
-                                            </span>
-                                        </div>
-                                        <p className="text-xs font-black text-slate-800">
-                                            {order.address?.name}
-                                        </p>
-                                        {order.address?.phone && (
-                                            <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-2">
-                                                <Phone className="h-3.5 w-3.5" />
-                                                {order.address.phone}
-                                            </p>
-                                        )}
+                            <div className="pt-2">
+                                <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Delivery Address</span>
+                                        <button 
+                                            onClick={() => order.address?.location && window.open(`https://www.google.com/maps/search/?api=1&query=${order.address.location.lat},${order.address.location.lng}`, '_blank')}
+                                            className="text-[10px] font-bold text-blue-600 flex items-center gap-1 hover:underline"
+                                        >
+                                            <MapPin className="w-3 h-3" /> View Maps
+                                        </button>
                                     </div>
-                                )}
-                        </div>
-                    </Card>
-
-                    {/* Rider Section */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6 text-left">
-                        <div className="flex flex-col gap-4">
-                            <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                    <Truck className="h-3.5 w-3.5" /> Logistical Agent
-                                </h4>
-                                <Badge variant={order.deliveryBoy ? "success" : "secondary"} className="text-[8px] font-black uppercase tracking-widest">
-                                    {order.deliveryBoy ? "ASSIGNED" : "UNASSIGNED"}
-                                </Badge>
+                                    <p className="text-xs font-semibold text-slate-700 leading-relaxed">
+                                        {order.address?.address}, {order.address?.landmark && `${order.address.landmark}, `}{order.address?.city}
+                                    </p>
+                                </div>
                             </div>
-                            <div className="flex items-center gap-3 mt-2">
-                                <div className="h-10 w-10 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-center text-slate-300 overflow-hidden">
-                                    {order.deliveryBoy ? (
-                                        <div className="h-full w-full flex items-center justify-center font-black text-slate-400 bg-emerald-50 ds-h3">{order.deliveryBoy.name.charAt(0)}</div>
-                                    ) : (
-                                        <User className="h-5 w-5" />
-                                    )}
+                        </div>
+                    </div>
+
+                    {/* Rider Card */}
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <Truck className="h-4 w-4 text-emerald-500" />
+                                Delivery Partner
+                            </h3>
+                            <span className={cn(
+                                "px-2 py-0.5 rounded text-[9px] font-bold uppercase",
+                                order.deliveryBoy ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-400"
+                            )}>{order.deliveryBoy ? 'Assigned' : 'Unassigned'}</span>
+                        </div>
+                        {order.deliveryBoy ? (
+                            <div className="flex items-center gap-4">
+                                <div className="h-12 w-12 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-emerald-600">
+                                    {order.deliveryBoy.name?.[0]}
                                 </div>
                                 <div>
-                                    <h5 className="text-sm font-black text-slate-900">{order.deliveryBoy?.name || "Pending Rider Assignment"}</h5>
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">CONTACT: {order.deliveryBoy?.phone || "N/A"}</p>
+                                    <h4 className="text-sm font-bold text-slate-900">{order.deliveryBoy.name}</h4>
+                                    <p className="text-xs text-slate-500 mt-0.5">{order.deliveryBoy.phone}</p>
                                 </div>
                             </div>
-                        </div>
-                    </Card>
+                        ) : (
+                            <div className="py-2 text-center">
+                                <p className="text-xs font-medium text-slate-400">Waiting for assignment...</p>
+                            </div>
+                        )}
+                    </div>
 
-                    {/* Payment Vector */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl overflow-hidden text-left">
-                        <div className="p-6 bg-slate-900 text-white">
-                            <h4 className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2 text-white">
-                                <CreditCard className="h-4 w-4 text-emerald-400" />
-                                Payment Vector
-                            </h4>
-                        </div>
-                        <div className="p-4 space-y-6">
-                            <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Protocol Summary</span>
-                                <Badge className={cn("border-none text-[8px] font-black uppercase", order.payment?.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700')}>
-                                    {order.payment?.status || 'PENDING'}
-                                </Badge>
-                            </div>
-                            <div className="flex items-center justify-between px-2">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">TXN Hash</span>
-                                <div className="flex items-center gap-2">
-                                    <span className="text-[10px] font-black text-slate-700 truncate max-w-[100px]">{order.payment?.transactionId || 'N/A'}</span>
-                                    <button onClick={() => copyToClipboard(order.payment?.transactionId, 'Transaction ID')} className="p-1.5 hover:bg-slate-50 rounded-md text-slate-300"><Copy className="h-3 w-3" /></button>
-                                </div>
-                            </div>
-                            <div className="flex items-center justify-between px-2">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Gateway Method</span>
-                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-900">{order.payment?.method || 'CASH'}</span>
-                            </div>
-                        </div>
-                    </Card>
-
-                    {/* Intelligence Notes */}
-                    <Card className="border-none shadow-xl ring-1 ring-amber-100 bg-amber-50/30 rounded-xl p-6 text-left">
-                        <h4 className="text-[10px] font-black text-amber-900 uppercase tracking-widest mb-4 flex items-center gap-2">
-                            <Info className="h-4 w-4" />
-                            Intelligence Notes
+                    {/* Timeline/Info */}
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-5">
+                        <h4 className="text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <Info className="w-4 h-4" />
+                            Order Intelligence
                         </h4>
-                        <p className="text-xs font-bold text-amber-800 leading-relaxed italic">
-                            "{order.cancelReason ? `Cancellation Payload: ${order.cancelReason}` : `Delivery window scheduled for ${order.timeSlot}. Instructions: Follow local logistical protocols.`}"
-                        </p>
-                    </Card>
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[10px] text-blue-600 font-medium">Slot</span>
+                                <span className="text-[10px] text-blue-900 font-bold uppercase">{order.timeSlot || 'Standard'}</span>
+                            </div>
+                            {order.cancelReason && (
+                                <div className="pt-2 border-t border-blue-100">
+                                    <span className="text-[10px] text-red-600 font-bold uppercase block mb-1">Cancel Reason</span>
+                                    <p className="text-[11px] text-red-700 italic">"{order.cancelReason}"</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

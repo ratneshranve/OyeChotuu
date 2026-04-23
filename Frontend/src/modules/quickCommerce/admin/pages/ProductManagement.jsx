@@ -1,36 +1,21 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import Card from '@shared/components/ui/Card';
-import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
 import { toast } from 'sonner';
 import {
-    HiOutlinePlus,
-    HiOutlineCube,
-    HiOutlineMagnifyingGlass,
-    HiOutlineFunnel,
-    HiOutlineTrash,
-    HiOutlinePencilSquare,
-    HiOutlinePhoto,
-    HiOutlineArchiveBox,
-    HiOutlineTag,
-    HiOutlineScale,
-    HiOutlineArrowPath,
-    HiOutlineXMark,
-    HiOutlineChevronRight,
-    HiOutlineCheckCircle,
-    HiOutlineExclamationCircle,
-    HiOutlineFolderOpen,
-    HiOutlineSwatch,
-    HiOutlineSquaresPlus
-} from 'react-icons/hi2';
-import Modal from '@shared/components/ui/Modal';
-import Pagination from '@shared/components/ui/Pagination';
+    Search, Plus, Eye, Pencil, Trash2, Package, RefreshCw, ChevronLeft, ChevronRight,
+    Camera, Info, LayoutGrid, Tag, AlertCircle, CheckCircle2, ChevronDown,
+    Filter, X, ShoppingCart, ArrowUpRight, BarChart3, MoreVertical, Loader2,
+    Store, Layers, AlertTriangle, Zap, Sparkles, Box, ListTree, Target,
+    ShieldCheck, ArrowRightCircle, IndianRupee, History, Smartphone,
+    FileText, Image as ImageIcon, Upload, Activity, Share2, Calendar,
+    UserCheck, Database, Palette, Boxes, GitBranch
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import Pagination from '@shared/components/ui/Pagination';
 
 const ProductManagement = () => {
     const [products, setProducts] = useState([]);
-    const [categories, setCategories] = useState([]); // All categories for dropdowns
+    const [categories, setCategories] = useState([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [total, setTotal] = useState(0);
@@ -39,7 +24,7 @@ const ProductManagement = () => {
 
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState('all');
-    const [filterStatus, setFilterStatus] = useState('all'); // Added filterStatus
+    const [filterStatus, setFilterStatus] = useState('all');
 
     const [isProductModalOpen, setIsProductModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -48,35 +33,15 @@ const ProductManagement = () => {
     const [modalTab, setModalTab] = useState('general');
 
     const [formData, setFormData] = useState({
-        name: '',
-        slug: '',
-        sku: '',
-        description: '',
-        price: '',
-        salePrice: '',
-        stock: '',
-        lowStockAlert: 5,
-        unit: 'packet',
-        header: '',
-        categoryId: '',
-        subcategoryId: '',
-        status: 'active',
-        isFeatured: false,
-        tags: '',
-        weight: '',
-        brand: '',
-        mainImage: null,
-        galleryImages: [],
-        variants: [
-            { id: Date.now(), name: 'Default', price: '', salePrice: '', stock: '', sku: '' }
-        ]
+        name: '', slug: '', sku: '', description: '', price: '', salePrice: '',
+        stock: '', lowStockAlert: 5, unit: 'packet', header: '', categoryId: '',
+        subcategoryId: '', status: 'active', isFeatured: false, tags: '',
+        weight: '', brand: '', mainImage: null, galleryImages: [],
+        variants: [{ id: Date.now(), name: 'Default', price: '', salePrice: '', stock: '', sku: '' }]
     });
 
     const [viewingVariants, setViewingVariants] = useState(null);
     const [isVariantsViewModalOpen, setIsVariantsViewModalOpen] = useState(false);
-
-    const [imageFiles, setImageFiles] = useState([]);
-    const [previews, setPreviews] = useState([]);
 
     const fetchCategories = async () => {
         try {
@@ -84,9 +49,7 @@ const ProductManagement = () => {
             if (response.data.success) {
                 setCategories(response.data.results || response.data.result || []);
             }
-        } catch (error) {
-            console.error('Failed to fetch categories');
-        }
+        } catch (error) { console.error('Failed to fetch categories'); }
     };
 
     const fetchProducts = async (requestedPage = 1) => {
@@ -105,31 +68,20 @@ const ProductManagement = () => {
                 setTotal(typeof payload.total === 'number' ? payload.total : list.length);
                 setPage(typeof payload.page === 'number' ? payload.page : requestedPage);
             }
-        } catch (error) {
-            toast.error('Failed to fetch products');
-        } finally {
-            setIsLoading(false);
-        }
+        } catch (error) { toast.error('Failed to hydrate inventory matrix'); }
+        finally { setIsLoading(false); }
     };
 
+    useEffect(() => { fetchCategories(); }, []);
     useEffect(() => {
-        fetchCategories();
-    }, []);
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            fetchProducts(1);
-        }, 500); // Debounce search
+        const timer = setTimeout(() => { fetchProducts(1); }, 500);
         return () => clearTimeout(timer);
     }, [searchTerm, filterCategory, filterStatus, pageSize]);
 
     const handleSave = async () => {
-        if (!editingItem) {
-            return toast.error('Only product editing is allowed for admins');
-        }
-
+        if (!editingItem) return toast.error('Only product editing is allowed for admins');
         if (!formData.name || !formData.price || !formData.stock || !formData.header || !formData.categoryId || !formData.subcategoryId) {
-            return toast.error('Please fill all required fields, including categories');
+            return toast.error('Please fill all required protocol fields');
         }
 
         setIsSaving(true);
@@ -149,900 +101,539 @@ const ProductManagement = () => {
             data.append('subcategoryId', formData.subcategoryId);
             data.append('status', formData.status);
             data.append('isFeatured', formData.isFeatured);
-            data.append('brand', formData.brand);
-            data.append('weight', formData.weight);
             data.append('tags', formData.tags);
+            data.append('weight', formData.weight);
+            data.append('brand', formData.brand);
             data.append('variants', JSON.stringify(formData.variants));
 
-            if (formData.mainImageFile) {
-                data.append('mainImage', formData.mainImageFile);
-            }
-            if (formData.galleryFiles && formData.galleryFiles.length > 0) {
-                formData.galleryFiles.forEach((file) => data.append('galleryImages', file));
-            }
+            if (formData.mainImage instanceof File) data.append('mainImage', formData.mainImage);
+            formData.galleryImages.forEach(img => { if (img instanceof File) data.append('galleryImages', img); });
 
-            await adminApi.updateProduct(editingItem._id, data);
-            toast.success('Product updated successfully');
-            setIsProductModalOpen(false);
-            fetchProducts(page);
-        } catch (error) {
-            toast.error(error.response?.data?.message || 'Failed to save product');
-        } finally {
-            setIsSaving(false);
-        }
+            const response = await adminApi.updateProduct(editingItem._id, data);
+            if (response.data.success) {
+                toast.success('Inventory protocol updated successfully');
+                setIsProductModalOpen(false);
+                fetchProducts(page);
+            }
+        } catch (error) { toast.error(error.response?.data?.message || 'Inventory synchronization failed'); }
+        finally { setIsSaving(false); }
     };
 
     const confirmDelete = async () => {
         try {
-            await adminApi.deleteProduct(itemToDelete._id);
-            toast.success('Product deleted');
-            setIsDeleteModalOpen(false);
-            fetchProducts(page);
-        } catch (error) {
-            toast.error('Failed to delete product');
-        }
+            const response = await adminApi.deleteProduct(itemToDelete._id);
+            if (response.data.success) {
+                toast.success('Node pruned successfully');
+                setIsDeleteModalOpen(false);
+                fetchProducts(page);
+            }
+        } catch (error) { toast.error('Pruning protocol failed'); }
     };
 
-    const handleImageChange = (e) => {
-        const files = Array.from(e.target.files);
-        if (files.length + imageFiles.length > 5) {
-            return toast.error('Max 5 images allowed');
-        }
-
-        const newPreviews = files.map(file => URL.createObjectURL(file));
-        setPreviews([...previews, ...newPreviews]);
-        setImageFiles([...imageFiles, ...files]);
-    };
-
-    const handleImageUpload = (e, type) => {
-        if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                if (type === 'main') {
-                    setFormData({ ...formData, mainImage: reader.result, mainImageFile: file });
-                } else {
-                    setFormData({
-                        ...formData,
-                        galleryImages: [...formData.galleryImages, reader.result],
-                        galleryFiles: [...(formData.galleryFiles || []), file]
-                    });
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
-    const openModal = (item = null) => {
-        if (item) {
-            setFormData({
-                name: item.name || '',
-                slug: item.slug || '',
-                sku: item.sku || '',
-                description: item.description || '',
-                price: item.price || '',
-                salePrice: item.salePrice || item.discountPrice || '',
-                stock: item.stock || '',
-                lowStockAlert: item.lowStockAlert || 5,
-                unit: item.unit || 'packet',
-                header: item.headerId?._id || item.headerId || '',
-                categoryId: item.categoryId?._id || item.categoryId || '',
-                subcategoryId: item.subcategoryId?._id || item.subcategoryId || '',
-                status: item.status || 'active',
-                isFeatured: item.isFeatured || false,
-                tags: Array.isArray(item.tags) ? item.tags.join(', ') : item.tags || '',
-                weight: item.weight || '',
-                brand: item.brand || '',
-                mainImage: item.mainImage || null,
-                galleryImages: item.galleryImages || [],
-                variants: (item.variants && item.variants.length > 0) ? item.variants.map(v => ({ ...v, id: v._id || Date.now() })) : [
-                    {
-                        id: Date.now(),
-                        name: 'Default',
-                        price: item.price || '',
-                        salePrice: item.salePrice || item.discountPrice || '',
-                        stock: item.stock || '',
-                        sku: item.sku || ''
-                    }
-                ]
-            });
-            setPreviews(item.images || []);
-            setEditingItem(item);
-        } else {
-            setFormData({
-                name: '', slug: '', sku: '', description: '', price: '',
-                salePrice: '', stock: '', lowStockAlert: 5, unit: 'packet',
-                header: '', categoryId: '', subcategoryId: '', status: 'active',
-                isFeatured: false, tags: '', weight: '', brand: '',
-                mainImage: null, galleryImages: [],
-                variants: [
-                    { id: Date.now(), name: 'Default', price: '', salePrice: '', stock: '', sku: '' }
-                ]
-            });
-            setPreviews([]);
-            setEditingItem(null);
-        }
-        setImageFiles([]);
+    const handleEdit = (product) => {
+        setEditingItem(product);
+        setFormData({
+            name: product.name || '',
+            slug: product.slug || '',
+            sku: product.sku || '',
+            description: product.description || '',
+            price: product.price || '',
+            salePrice: product.salePrice || '',
+            stock: product.stock || '',
+            lowStockAlert: product.lowStockAlert || 5,
+            unit: product.unit || 'packet',
+            header: product.headerId?._id || product.headerId || '',
+            categoryId: product.categoryId?._id || product.categoryId || '',
+            subcategoryId: product.subcategoryId?._id || product.subcategoryId || '',
+            status: product.status || 'active',
+            isFeatured: product.isFeatured || false,
+            tags: Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags || ''),
+            weight: product.weight || '',
+            brand: product.brand || '',
+            mainImage: product.image,
+            galleryImages: product.images || [],
+            variants: Array.isArray(product.variants) && product.variants.length > 0 
+                ? product.variants.map(v => ({ ...v, id: v._id || Date.now() }))
+                : [{ id: Date.now(), name: 'Default', price: product.price, salePrice: product.salePrice, stock: product.stock, sku: product.sku }]
+        });
         setModalTab('general');
         setIsProductModalOpen(true);
     };
 
-    const productsList = Array.isArray(products) ? products : [];
-    const stats = useMemo(() => ({
-        total: total,
-        lowStock: productsList.filter(p => p.stock > 0 && p.stock <= 10).length,
-        outOfStock: productsList.filter(p => p.stock === 0).length,
-        active: productsList.filter(p => p.status === 'active').length
-    }), [productsList, total]);
-
-    const StatusBadge = ({ status, stock }) => {
-        if (stock === 0) return <Badge variant="error" className="text-[10px] px-1.5 py-0">Out of Stock</Badge>;
-        if (stock <= 10) return <Badge variant="warning" className="text-[10px] px-1.5 py-0">Low Stock</Badge>;
-        if (status === 'active') return <Badge variant="success" className="text-[10px] px-1.5 py-0">Active</Badge>;
-        return <Badge variant="gray" className="text-[10px] px-1.5 py-0">Draft</Badge>;
-    };
-
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-2 duration-700 pb-16">
-            {/* Page Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-2">
-                        Product List
-                        <Badge variant="primary" className="text-[9px] px-1.5 py-0 font-bold tracking-wider uppercase">Live</Badge>
-                    </h1>
-                    <p className="ds-description mt-0.5">Track your items, prices, and how many are left in stock.</p>
-                </div>
-            </div>
-
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                    { label: 'All Items', val: stats.total, icon: HiOutlineCube, color: 'text-indigo-600', bg: 'bg-indigo-50' },
-                    { label: 'Active Items', val: stats.active, icon: HiOutlineCheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-                    { label: 'Low Stock', val: stats.lowStock, icon: HiOutlineExclamationCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
-                    { label: 'Out of Stock', val: stats.outOfStock, icon: HiOutlineArchiveBox, color: 'text-rose-600', bg: 'bg-rose-50' }
-                ].map((stat, i) => (
-                    <Card key={i} className="border-none shadow-sm ring-1 ring-slate-100 p-4 relative overflow-hidden group">
-                        <div className="flex items-center gap-3">
-                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 duration-300", stat.bg, stat.color)}>
-                                <stat.icon className="h-5 w-5" />
+        <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
+            <div className="max-w-7xl mx-auto space-y-6">
+                
+                {/* Header Section */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-100">
+                                <Package className="w-6 h-6 text-white" />
                             </div>
                             <div>
-                                <p className="ds-label">{stat.label}</p>
-                                <h4 className="ds-stat-medium">{stat.val}</h4>
+                                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Inventory Matrix</h1>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Global Entity & Asset Management Hub</p>
                             </div>
                         </div>
-                    </Card>
-                ))}
-            </div>
-
-            {/* Toolbox */}
-            <Card className="border-none shadow-sm ring-1 ring-slate-100 p-3 bg-white/60 backdrop-blur-xl">
-                <div className="flex flex-col lg:flex-row gap-3 items-center">
-                    <div className="relative flex-1 group w-full">
-                        <HiOutlineMagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-all" />
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Search by name, SKU or slug..."
-                            className="w-full pl-10 pr-4 py-2.5 bg-slate-100/50 border-none rounded-xl text-xs font-semibold text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-primary/5 transition-all outline-none"
-                        />
-                    </div>
-                    <div className="flex gap-2 shrink-0 w-full lg:w-auto">
-                        <select
-                            value={filterCategory}
-                            onChange={(e) => setFilterCategory(e.target.value)}
-                            className="flex-1 lg:flex-none px-4 py-2.5 bg-white ring-1 ring-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-primary/5 outline-none appearance-none cursor-pointer"
-                        >
-                            <option value="all">All Categories</option>
-                            {categories.map(h => (
-                                <optgroup key={h._id} label={h.name}>
-                                    <option value={h._id}>All {h.name}</option>
-                                    {(h.children || []).map(c => (
-                                        <option key={c._id} value={c._id}>{c.name}</option>
-                                    ))}
-                                </optgroup>
-                            ))}
-                        </select>
-                        <button
-                            onClick={() => {
-                                const nextStatus = filterStatus === 'all' ? 'active' : filterStatus === 'active' ? 'inactive' : 'all';
-                                setFilterStatus(nextStatus);
-                            }}
-                            className={cn(
-                                "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap",
-                                filterStatus === 'active' ? "bg-emerald-500 text-white shadow-md shadow-emerald-100" :
-                                    filterStatus === 'inactive' ? "bg-amber-500 text-white shadow-md shadow-amber-100" :
-                                        "bg-white ring-1 ring-slate-200 text-slate-600 hover:bg-slate-50"
-                            )}
-                        >
-                            <HiOutlineFunnel className="h-4 w-4" />
-                            <span>
-                                {filterStatus === 'active' ? 'ONLY LIVE' :
-                                    filterStatus === 'inactive' ? 'ONLY DRAFT' :
-                                        'SHOW ALL'}
-                            </span>
-                        </button>
-                    </div>
-                </div>
-            </Card>
-
-            {/* Product Table */}
-            <Card className="border-none shadow-xl ring-1 ring-slate-100 overflow-hidden rounded-xl">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="bg-slate-50/50 border-b border-slate-100">
-                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Product</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Seller</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Variant</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Category</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Subcategory</th>
-                                <th className="px-6 py-3 text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Price</th>
-                                <th className="px-6 py-3 text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Stock</th>
-                                <th className="px-6 py-3 text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-right text-[10px] font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {isLoading ? (
-                                <tr>
-                                    <td colSpan="9" className="px-6 py-20 text-center">
-                                        <div className="flex flex-col items-center gap-3">
-                                            <HiOutlineArrowPath className="h-8 w-8 text-primary animate-spin" />
-                                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Loading Products...</p>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ) : productsList.length === 0 ? (
-                                <tr>
-                                    <td colSpan="9" className="px-6 py-20 text-center text-slate-400 font-bold text-xs uppercase tracking-widest">No products found</td>
-                                </tr>
-                            ) : productsList.map((p) => (
-                                <tr key={p._id} className="hover:bg-slate-50/30 transition-colors group">
-                                    {/* Product Column */}
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="h-10 w-10 rounded-lg overflow-hidden bg-slate-100 ring-1 ring-slate-200">
-                                                <img src={p.mainImage || p.images?.[0]} alt={p.name} className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                            </div>
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-900">{p.name}</p>
-                                                <p className="text-[9px] font-semibold text-slate-400">{p.unit}</p>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    {/* Seller Column */}
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-2 w-2 rounded-full bg-blue-500" />
-                                            <span className="text-xs font-bold text-slate-700">{p.sellerId?.shopName || 'Admin'}</span>
-                                        </div>
-                                    </td>
-
-                                    {/* Variant Column */}
-                                    <td
-                                        className="px-6 py-4 cursor-pointer hover:bg-purple-50/50 transition-colors group/variant"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setViewingVariants(p);
-                                            setIsVariantsViewModalOpen(true);
-                                        }}
-                                    >
-                                        {p.variants && p.variants.length > 0 ? (
-                                            <div className="flex items-center gap-1.5">
-                                                <HiOutlineSwatch className="h-3.5 w-3.5 text-purple-500 group-hover/variant:scale-110 transition-transform" />
-                                                <span className="text-xs font-bold text-purple-700 underline underline-offset-4 decoration-purple-200 group-hover/variant:decoration-purple-500">{p.variants.length} Variant{p.variants.length > 1 ? 's' : ''}</span>
-                                            </div>
-                                        ) : (
-                                            <span className="text-xs font-semibold text-slate-400">No variants</span>
-                                        )}
-                                    </td>
-
-                                    {/* Category Column */}
-                                    <td className="px-6 py-4">
-                                        <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">{p.categoryId?.name || 'N/A'}</span>
-                                    </td>
-
-                                    {/* Subcategory Column */}
-                                    <td className="px-6 py-4">
-                                        <span className="text-xs font-bold text-slate-600">{p.subcategoryId?.name || 'N/A'}</span>
-                                    </td>
-
-                                    {/* Price Column */}
-                                    <td className="px-6 py-4 text-center">
-                                        <div className="flex flex-col items-center">
-                                            <span className={cn("text-xs font-bold", p.salePrice > 0 ? "text-slate-400 line-through scale-90" : "text-slate-900")}>₹{p.price}</span>
-                                            {p.salePrice > 0 && <span className="text-xs font-bold text-emerald-600">₹{p.salePrice}</span>}
-                                        </div>
-                                    </td>
-
-                                    {/* Stock Column */}
-                                    <td className="px-6 py-4 text-center">
-                                        <span className={cn("text-xs font-bold", p.stock === 0 ? "text-rose-500" : p.stock <= 10 ? "text-amber-500" : "text-emerald-500")}>
-                                            {p.stock}
-                                        </span>
-                                    </td>
-
-                                    {/* Status Column */}
-                                    <td className="px-6 py-4 text-center">
-                                        <StatusBadge status={p.status} stock={p.stock} />
-                                    </td>
-
-                                    {/* Actions Column */}
-                                    <td className="px-6 py-4 text-right">
-                                        <div className="flex items-center justify-end space-x-1.5">
-                                            <button
-                                                onClick={() => openModal(p)}
-                                                className="p-1.5 hover:bg-white hover:text-primary rounded-lg transition-all text-gray-400 shadow-sm ring-1 ring-gray-100"
-                                            >
-                                                <HiOutlinePencilSquare className="h-3.5 w-3.5" />
-                                            </button>
-                                            <button
-                                                onClick={() => (setItemToDelete(p), setIsDeleteModalOpen(true))}
-                                                className="p-1.5 hover:bg-rose-50 hover:text-rose-600 rounded-lg transition-all text-gray-400 shadow-sm ring-1 ring-gray-100"
-                                            >
-                                                <HiOutlineTrash className="h-3.5 w-3.5" />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                <div className="px-6 py-3 border-t border-slate-100">
-                    <Pagination
-                        page={page}
-                        totalPages={Math.ceil(total / pageSize) || 1}
-                        total={total}
-                        pageSize={pageSize}
-                        onPageChange={(p) => fetchProducts(p)}
-                        onPageSizeChange={(newSize) => {
-                            setPageSize(newSize);
-                            setPage(1);
-                        }}
-                        loading={isLoading}
-                    />
-                </div>
-            </Card>
-
-            {/* Super Detailed Modal */}
-            <AnimatePresence>
-                {isProductModalOpen && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-12 overflow-y-auto">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
-                            onClick={() => setIsProductModalOpen(false)}
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                            className="w-full max-w-5xl relative z-10 bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col"
-                        >
-                            {/* Modal Header */}
-                            <div className="flex items-center justify-between p-6 border-b border-slate-100">
-                                <div className="flex items-center space-x-3">
-                                    <div className="h-10 w-10 bg-slate-900 text-white rounded-xl flex items-center justify-center">
-                                        <HiOutlineCube className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <h3 className="admin-h3">
-                                            Edit Product
-                                        </h3>
-                                        <div className="flex items-center space-x-2 mt-0.5">
-                                            <Badge variant="primary" className="text-[7px] font-bold uppercase tracking-widest px-1">SYSTEM</Badge>
-                                            <HiOutlineChevronRight className="h-2.5 w-2.5 text-slate-300" />
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{formData.sku || 'PENDING SKU'}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <button onClick={() => setIsProductModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400">
-                                    <HiOutlineXMark className="h-5 w-5" />
-                                </button>
-                            </div>
-
-                            <div className="flex flex-col lg:flex-row flex-1 min-h-[400px] max-h-[calc(100vh-200px)] overflow-hidden">
-                                {/* Modal Sidebar Tabs */}
-                                <div className="lg:w-1/4 bg-slate-50/50 border-r border-slate-100 p-4 space-y-1 overflow-y-auto scrollbar-hide">
-                                    {[
-                                        { id: 'general', label: 'General Info', icon: HiOutlineTag },
-                                        { id: 'variants', label: 'Item Variants', icon: HiOutlineSwatch },
-                                        { id: 'category', label: 'Groups', icon: HiOutlineFolderOpen },
-                                        { id: 'media', label: 'Photos', icon: HiOutlinePhoto },
-                                        { id: 'attributes', label: 'SEO & Details', icon: HiOutlineScale }
-                                    ].map((tab) => (
-                                        <button
-                                            key={tab.id}
-                                            onClick={() => setModalTab(tab.id)}
-                                            className={cn(
-                                                "w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-xs font-bold transition-all",
-                                                modalTab === tab.id
-                                                    ? "bg-white text-primary shadow-sm ring-1 ring-slate-100"
-                                                    : "text-slate-500 hover:bg-slate-100"
-                                            )}
-                                        >
-                                            <tab.icon className="h-4 w-4" />
-                                            <span>{tab.label}</span>
-                                        </button>
-                                    ))}
-
-                                    <div className="pt-8 px-4">
-                                        <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
-                                            <p className="text-[9px] font-bold text-emerald-600 uppercase tracking-widest mb-1">Status</p>
-                                            <select
-                                                value={formData.status}
-                                                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                                className="w-full bg-transparent border-none text-xs font-bold text-emerald-700 outline-none p-0 cursor-pointer"
-                                            >
-                                                <option value="active">PUBLISHED</option>
-                                                <option value="inactive">DRAFT</option>
-                                            </select>
-                                        </div>
-                                        <div className="mt-3 p-4 bg-indigo-50 rounded-2xl border border-indigo-100 flex items-center justify-between">
-                                            <p className="text-[9px] font-bold text-indigo-600 uppercase tracking-widest">Featured</p>
-                                            <input
-                                                type="checkbox"
-                                                checked={formData.isFeatured}
-                                                onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
-                                                className="h-4 w-4 rounded border-indigo-300 text-primary focus:ring-primary"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Modal Content Area */}
-                                <div className="flex-1 p-4 overflow-y-auto">
-                                    {modalTab === 'general' && (
-                                        <div className="ds-section-spacing animate-in fade-in slide-in-from-right-2 duration-300">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Product Title</label>
-                                                    <input
-                                                        value={formData.name}
-                                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                                        className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-semibold outline-none ring-primary/5 focus:ring-2"
-                                                        placeholder="e.g. Premium Basmati Rice"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Web Address</label>
-                                                    <div className="flex items-center bg-slate-50 rounded-xl px-4 py-2.5">
-                                                        <span className="text-[10px] text-slate-400 font-bold mr-1">/product/</span>
-                                                        <input
-                                                            value={formData.slug}
-                                                            onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                                                            className="flex-1 bg-transparent border-none text-sm text-slate-500 font-semibold outline-none"
-                                                            placeholder="premium-basmati-rice"
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="space-y-1.5 flex flex-col">
-                                                <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">About this item</label>
-                                                <textarea
-                                                    value={formData.description}
-                                                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                                    onWheel={(e) => e.stopPropagation()}
-                                                    onTouchMove={(e) => e.stopPropagation()}
-                                                    className="w-full px-4 py-3 bg-slate-100 border-none rounded-2xl text-sm font-semibold min-h-[160px] max-h-[260px] outline-none resize-none overflow-y-auto custom-scrollbar"
-                                                    placeholder="Describe the item here..."
-                                                />
-                                            </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Brand Name</label>
-                                                    <input
-                                                        value={formData.brand}
-                                                        onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                                                        className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-semibold outline-none ring-primary/5 focus:ring-2"
-                                                        placeholder="e.g. Amul"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Product Code</label>
-                                                    <input
-                                                        value={formData.sku}
-                                                        onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                                                        className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-mono font-bold outline-none ring-primary/5 focus:ring-2"
-                                                        placeholder="AUTO-GENERATED"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {modalTab === 'category' && (
-                                        <div className="ds-section-spacing animate-in fade-in slide-in-from-right-2 duration-300">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Main Group (Header) <span className="text-rose-500">*</span></label>
-                                                    <select
-                                                        value={formData.header}
-                                                        onChange={(e) => setFormData({ ...formData, header: e.target.value, categoryId: '', subcategoryId: '' })}
-                                                        className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-bold outline-none cursor-pointer"
-                                                    >
-                                                        <option value="">Select Main Group</option>
-                                                        {categories.map(h => <option key={h._id} value={h._id}>{h.name}</option>)}
-                                                    </select>
-                                                </div>
-                                                <div className="space-y-1.5 flex flex-col">
-                                                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Specific Category <span className="text-rose-500">*</span></label>
-                                                    <select
-                                                        value={formData.categoryId}
-                                                        onChange={(e) => setFormData({ ...formData, categoryId: e.target.value, subcategoryId: '' })}
-                                                        disabled={!formData.header}
-                                                        className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-bold outline-none cursor-pointer disabled:opacity-50"
-                                                    >
-                                                        <option value="">Select Category</option>
-                                                        {categories.find(h => h._id === formData.header)?.children?.map(c => (
-                                                            <option key={c._id} value={c._id}>{c.name}</option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div className="space-y-1.5 flex flex-col">
-                                                <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Sub-Category <span className="text-rose-500">*</span></label>
-                                                <select
-                                                    value={formData.subcategoryId}
-                                                    onChange={(e) => setFormData({ ...formData, subcategoryId: e.target.value })}
-                                                    disabled={!formData.categoryId}
-                                                    className="w-full px-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm font-bold outline-none cursor-pointer disabled:opacity-50"
-                                                >
-                                                    <option value="">Select Sub-Category</option>
-                                                    {categories.find(h => h._id === formData.header)?.children?.find(c => c._id === formData.categoryId)?.children?.map(sc => (
-                                                        <option key={sc._id} value={sc._id}>{sc.name}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {modalTab === 'media' && (
-                                        <div className="ds-section-spacing animate-in fade-in slide-in-from-right-2 duration-300">
-                                            <div className="space-y-3">
-                                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Main Cover Photo</label>
-                                                <div className="flex flex-col md:flex-row items-start gap-6">
-                                                    <div className="w-48 aspect-square rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center group hover:border-primary hover:bg-primary/5 transition-all cursor-pointer overflow-hidden relative">
-                                                        <input
-                                                            type="file"
-                                                            className="absolute inset-0 opacity-0 cursor-pointer z-10"
-                                                            onChange={(e) => handleImageUpload(e, 'main')}
-                                                        />
-                                                        {formData.mainImage ? (
-                                                            <img src={formData.mainImage} alt="Main Preview" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <div className="flex flex-col items-center">
-                                                                <HiOutlinePhoto className="h-10 w-10 text-slate-200" />
-                                                                <p className="text-[10px] text-slate-400 font-bold mt-2">UPLOAD</p>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <p className="text-[10px] text-slate-400 font-medium italic text-center pt-4 border-t border-slate-50 outline-none">
-                                                Quick Tip: Multiple photos help users trust your products more!
-                                            </p>
-                                        </div>
-                                    )}
-
-                                    {modalTab === 'variants' && (
-                                        <div className="space-y-6 animate-in fade-in slide-in-from-right-2 duration-300">
-                                            <div className="flex items-center justify-between">
-                                                <h4 className="text-sm font-bold">Product Variants</h4>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setFormData({ ...formData, variants: [...formData.variants, { id: Date.now(), name: '', price: '', salePrice: '', stock: '', sku: '' }] })}
-                                                    className="bg-primary/10 text-primary px-3 py-1 rounded-lg text-[10px] font-bold"
-                                                >
-                                                    + ADD
-                                                </button>
-                                            </div>
-                                            <div className="space-y-3">
-                                                {formData.variants.map((v, i) => (
-                                                    <div key={v.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-                                                        <input
-                                                            value={v.name}
-                                                            onChange={e => {
-                                                                const news = [...formData.variants];
-                                                                news[i].name = e.target.value;
-                                                                setFormData({ ...formData, variants: news });
-                                                            }}
-                                                            placeholder="Name"
-                                                            className="bg-white px-3 py-2 rounded-xl text-xs ring-1 ring-slate-100 outline-none"
-                                                        />
-                                                        <input
-                                                            type="number"
-                                                            value={v.price}
-                                                            onChange={e => {
-                                                                const news = [...formData.variants];
-                                                                news[i].price = e.target.value;
-                                                                setFormData({ ...formData, variants: news });
-                                                            }}
-                                                            placeholder="Price"
-                                                            className="bg-white px-3 py-2 rounded-xl text-xs ring-1 ring-slate-100 outline-none"
-                                                        />
-                                                        <input
-                                                            type="number"
-                                                            value={v.stock}
-                                                            onChange={e => {
-                                                                const news = [...formData.variants];
-                                                                news[i].stock = e.target.value;
-                                                                setFormData({ ...formData, variants: news });
-                                                            }}
-                                                            placeholder="Stock"
-                                                            className="bg-white px-3 py-2 rounded-xl text-xs ring-1 ring-slate-100 outline-none"
-                                                        />
-                                                        <div className="flex justify-end">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setFormData({ ...formData, variants: formData.variants.filter((_, idx) => idx !== i) })}
-                                                                className="text-rose-500 p-2 hover:bg-rose-50 rounded-lg"
-                                                            >
-                                                                <HiOutlineTrash className="h-4 w-4" />
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {modalTab === 'attributes' && (
-                                        <div className="ds-section-spacing animate-in fade-in slide-in-from-right-2 duration-300">
-                                            <div className="p-6 bg-slate-50 rounded-xl border border-slate-100 italic text-slate-500 text-xs text-center font-medium">
-                                                Additional SEO data and technical specifications coming in future updates.
-                                            </div>
-
-                                            {formData.variants?.length > 0 ? (
-                                                <div className="space-y-3">
-                                                    {formData.variants.map((variant, idx) => (
-                                                        <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 grid grid-cols-12 gap-4 items-end group relative">
-                                                            <div className="col-span-4 space-y-1">
-                                                                <label className="text-[8px] font-bold text-slate-400 uppercase tracking-widest ml-1">Variant Name</label>
-                                                                <input
-                                                                    value={variant.name}
-                                                                    onChange={(e) => {
-                                                                        const newVariants = [...formData.variants];
-                                                                        newVariants[idx].name = e.target.value;
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    placeholder="e.g. 1kg Packet"
-                                                                    className="w-full px-3 py-2 bg-white ring-1 ring-slate-200 border-none rounded-lg text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/10"
-                                                                />
-                                                            </div>
-                                                            <div className="col-span-2 space-y-1">
-                                                                <label className="text-[8px] font-bold text-slate-400 uppercase tracking-widest ml-1">Price</label>
-                                                                <input
-                                                                    type="number"
-                                                                    value={variant.price}
-                                                                    onChange={(e) => {
-                                                                        const newVariants = [...formData.variants];
-                                                                        newVariants[idx].price = e.target.value;
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    placeholder="0.00"
-                                                                    className="w-full px-3 py-2 bg-white ring-1 ring-slate-200 border-none rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-primary/10"
-                                                                />
-                                                            </div>
-                                                            <div className="col-span-2 space-y-1">
-                                                                <label className="text-[8px] font-bold text-emerald-400 uppercase tracking-widest ml-1">Sale Price</label>
-                                                                <input
-                                                                    type="number"
-                                                                    value={variant.salePrice}
-                                                                    onChange={(e) => {
-                                                                        const newVariants = [...formData.variants];
-                                                                        newVariants[idx].salePrice = e.target.value;
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    placeholder="0.00"
-                                                                    className="w-full px-3 py-2 bg-emerald-50/50 ring-1 ring-emerald-100 border-none rounded-lg text-xs font-bold text-emerald-700 outline-none focus:ring-2 focus:ring-emerald-200"
-                                                                />
-                                                            </div>
-                                                            <div className="col-span-1 space-y-1">
-                                                                <label className="text-[8px] font-bold text-slate-400 uppercase tracking-widest ml-1">Stock</label>
-                                                                <input
-                                                                    type="number"
-                                                                    value={variant.stock}
-                                                                    onChange={(e) => {
-                                                                        const newVariants = [...formData.variants];
-                                                                        newVariants[idx].stock = e.target.value;
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    placeholder="0"
-                                                                    className="w-full px-3 py-2 bg-white ring-1 ring-slate-200 border-none rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-primary/10"
-                                                                />
-                                                            </div>
-                                                            <div className="col-span-2 space-y-1">
-                                                                <label className="text-[8px] font-bold text-slate-400 uppercase tracking-widest ml-1">SKU (Opt)</label>
-                                                                <input
-                                                                    value={variant.sku}
-                                                                    onChange={(e) => {
-                                                                        const newVariants = [...formData.variants];
-                                                                        newVariants[idx].sku = e.target.value;
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    placeholder="SKU"
-                                                                    className="w-full px-3 py-2 bg-white ring-1 ring-slate-200 border-none rounded-lg text-[10px] font-semibold outline-none focus:ring-2 focus:ring-primary/10"
-                                                                />
-                                                            </div>
-                                                            <div className="col-span-1 py-1">
-                                                                <button
-                                                                    onClick={() => {
-                                                                        const newVariants = formData.variants.filter((_, i) => i !== idx);
-                                                                        setFormData({ ...formData, variants: newVariants });
-                                                                    }}
-                                                                    className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                                                >
-                                                                    <HiOutlineTrash className="h-4 w-4" />
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <div className="p-12 border-2 border-dashed border-slate-100 rounded-3xl flex flex-col items-center justify-center text-center">
-                                                    <div className="h-12 w-12 bg-slate-50 rounded-2xl flex items-center justify-center mb-4 text-slate-300">
-                                                        <HiOutlineSwatch className="h-6 w-6" />
-                                                    </div>
-                                                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">No Variants Added</p>
-                                                    <p className="text-[10px] text-slate-400 mt-1">Variants allow you to offer the same product in different sizes or quantities.</p>
-                                                    <button
-                                                        onClick={() => setFormData({
-                                                            ...formData,
-                                                            variants: [{ name: '', price: '', stock: '', sku: '' }]
-                                                        })}
-                                                        className="mt-6 px-4 py-2 bg-white ring-1 ring-slate-200 rounded-xl text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-all"
-                                                    >
-                                                        CREATE FIRST VARIANT
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Modal Footer */}
-                            <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3">
-                                <button
-                                    onClick={() => setIsProductModalOpen(false)}
-                                    className="px-6 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-100"
-                                >
-                                    CLOSE
-                                </button>
-                                <button
-                                    onClick={handleSave}
-                                    disabled={isSaving}
-                                    className="bg-slate-900 text-white px-10 py-2.5 rounded-xl text-xs font-bold shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50"
-                                >
-                                    {isSaving ? 'SAVING...' : 'SAVE CHANGES'}
-                                </button>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
-            {/* Delete Confirmation Modal */}
-            <Modal
-                isOpen={isDeleteModalOpen}
-                onClose={() => setIsDeleteModalOpen(false)}
-                title="Confirm Deletion"
-                size="sm"
-                footer={
-                    <>
-                        <button
-                            onClick={() => setIsDeleteModalOpen(false)}
-                            className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 transition-colors"
-                        >
-                            CANCEL
-                        </button>
-                        <button
-                            onClick={confirmDelete}
-                            className="px-6 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold shadow-lg shadow-rose-100 hover:bg-rose-700 transition-all active:scale-95"
-                        >
-                            DELETE PRODUCT
-                        </button>
-                    </>
-                }
-            >
-                <div className="flex flex-col items-center text-center py-4">
-                    <div className="h-16 w-16 bg-rose-50 rounded-full flex items-center justify-center mb-4">
-                        <HiOutlineExclamationCircle className="h-10 w-10 text-rose-500" />
-                    </div>
-                    <h3 className="text-lg font-black text-slate-900 mb-2 uppercase tracking-tight">Delete Product?</h3>
-                    <p className="text-sm text-slate-500 font-medium">
-                        Are you sure you want to delete <span className="font-bold text-slate-900">"{itemToDelete?.name}"</span>?
-                        This action cannot be undone.
-                    </p>
-                </div>
-            </Modal>
-
-            {/* Viewing Variants Modal */}
-            <Modal
-                isOpen={isVariantsViewModalOpen}
-                onClose={() => setIsVariantsViewModalOpen(false)}
-                title="Product Variants Details"
-                size="lg"
-            >
-                <div className="py-2">
-                    <div className="flex items-center gap-4 mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                        <div className="h-16 w-16 bg-white rounded-xl shadow-sm overflow-hidden flex items-center justify-center border border-slate-100">
-                            {viewingVariants?.mainImage || viewingVariants?.images?.[0] || viewingVariants?.galleryImages?.[0] ? (
-                                <img src={viewingVariants.mainImage || viewingVariants.images?.[0] || viewingVariants.galleryImages?.[0]} alt="" className="h-full w-full object-cover" />
-                            ) : (
-                                <HiOutlineCube className="h-8 w-8 text-slate-200" />
-                            )}
-                        </div>
-                        <div>
-                            <h3 className="text-lg font-black text-slate-900 leading-tight">{viewingVariants?.name}</h3>
-                            <div className="flex items-center gap-2 mt-1">
-                                <Badge variant="primary" className="text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5">{viewingVariants?.categoryId?.name || 'Category'}</Badge>
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">OyeChotuu SKU: {viewingVariants?.sku || viewingVariants?._id?.slice(-6).toUpperCase() || 'N/A'}</span>
+                        <div className="flex items-center gap-3">
+                            <button onClick={() => fetchProducts(page)} className="p-3 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-slate-100">
+                                <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
+                            </button>
+                            <div className="h-10 w-px bg-slate-100 mx-2" />
+                            <div className="flex items-center gap-2 px-6 py-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Entity Nodes</span>
+                                <span className="text-sm font-black text-slate-900">{total}</span>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    <div className="overflow-hidden rounded-2xl border border-slate-100 shadow-sm bg-white">
-                        <table className="w-full text-left">
+                {/* Filter & Search Protocol */}
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex flex-wrap items-center gap-4 flex-1">
+                            <div className="relative group flex-1 max-w-md">
+                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-blue-500 transition-colors" />
+                                <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search entity identity, SKU or brand..." className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all" />
+                            </div>
+                            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-6 py-3 bg-slate-50 border border-slate-100 rounded-xl text-[10px] font-black uppercase tracking-widest outline-none text-slate-600 cursor-pointer">
+                                <option value="all">Global Status</option><option value="active">Active</option><option value="draft">Draft</option><option value="out_of_stock">Out of Stock</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Product Nodes List */}
+                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-50/50 border-b border-slate-100">
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Variant Specification</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Unit Price</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Available Stock</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Variant SKU</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Entity Asset</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Identity & Metrics</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Taxonomy Matrix</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Stock Node</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
-                                {viewingVariants?.variants?.map((v, idx) => (
-                                    <tr key={idx} className="hover:bg-slate-50/30 transition-all cursor-default">
-                                        <td className="px-6 py-4">
+                                {isLoading ? (
+                                    <tr><td colSpan={5} className="py-24 text-center"><Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto" /><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4">Syncing Inventory Ledger</p></td></tr>
+                                ) : products.length === 0 ? (
+                                    <tr><td colSpan={5} className="py-24 text-center opacity-20"><Box className="w-12 h-12 mx-auto mb-4" /><p className="text-[10px] font-black uppercase tracking-widest">No entity nodes found</p></td></tr>
+                                ) : products.map((product) => (
+                                    <tr key={product._id} className="group hover:bg-slate-50/50 transition-colors">
+                                        <td className="px-8 py-6">
+                                            <div className="w-16 h-16 rounded-2xl bg-white border border-slate-100 flex items-center justify-center overflow-hidden shrink-0 shadow-sm group-hover:border-blue-200 transition-all relative">
+                                                {product.image ? (
+                                                    <img src={product.image} className="w-full h-full object-cover p-2" alt="" />
+                                                ) : <Package className="w-6 h-6 text-slate-200" />}
+                                                {product.isFeatured && <div className="absolute top-1 right-1"><Sparkles className="w-3 h-3 text-orange-400 fill-orange-400" /></div>}
+                                            </div>
+                                        </td>
+                                        <td className="px-8 py-6">
                                             <div className="flex flex-col">
-                                                <span className="text-xs font-black text-slate-700 group-hover:text-primary transition-colors">{v.name}</span>
-                                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Variation {idx + 1}</span>
+                                                <span className="text-sm font-black text-slate-900 tracking-tight uppercase leading-tight">{product.name}</span>
+                                                <div className="flex items-center gap-3 mt-1.5">
+                                                    <span className="text-[10px] font-mono font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">{product.sku || 'NO-SKU'}</span>
+                                                    <div className="h-3 w-px bg-slate-200" />
+                                                    <span className="text-sm font-black text-slate-900">₹{product.salePrice || product.price}</span>
+                                                </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <div className="flex flex-col items-center">
-                                                <span className={cn("text-xs font-bold", v.salePrice > 0 ? "text-slate-400 line-through scale-90" : "text-slate-900")}>₹{v.price}</span>
-                                                {v.salePrice > 0 && <span className="text-xs font-bold text-emerald-600">₹{v.salePrice}</span>}
+                                        <td className="px-8 py-6">
+                                            <div className="flex flex-col gap-1.5">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="px-2 py-0.5 bg-slate-100 rounded-md text-[8px] font-black text-slate-500 uppercase">{product.headerId?.name || 'Header'}</span>
+                                                    <ChevronRight className="w-2.5 h-2.5 text-slate-300" />
+                                                    <span className="px-2 py-0.5 bg-slate-100 rounded-md text-[8px] font-black text-slate-500 uppercase">{product.categoryId?.name || 'Category'}</span>
+                                                </div>
+                                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">{product.subcategoryId?.name || 'Subcategory'}</p>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <Badge variant={v.stock === 0 ? "rose" : v.stock <= 10 ? "amber" : "emerald"} className="text-[10px] font-black uppercase tracking-widest px-2 shadow-sm">
-                                                {v.stock === 0 ? 'OUT OF STOCK' : `${v.stock} UNITS`}
-                                            </Badge>
+                                        <td className="px-8 py-6">
+                                            <div className="flex flex-col">
+                                                <div className="flex items-center gap-2">
+                                                    <div className={cn("w-1.5 h-1.5 rounded-full animate-pulse", (product.stock || 0) > (product.lowStockAlert || 5) ? "bg-emerald-500" : "bg-rose-500")} />
+                                                    <span className="text-sm font-black text-slate-900">{product.stock || 0}</span>
+                                                    <span className="text-[10px] font-bold text-slate-400 uppercase">{product.unit}</span>
+                                                </div>
+                                                <span className={cn(
+                                                    "text-[8px] font-black uppercase mt-1 px-1.5 py-0.5 rounded w-fit",
+                                                    product.status === 'active' ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+                                                )}>{product.status}</span>
+                                            </div>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <span className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter uppercase bg-slate-100 px-2 py-1 rounded-lg">
-                                                {v.sku || 'N/A'}
-                                            </span>
+                                        <td className="px-8 py-6 text-right">
+                                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button onClick={() => { setViewingVariants(product); setIsVariantsViewModalOpen(true); }} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:border-blue-100 rounded-xl transition-all shadow-sm">
+                                                    <Eye className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => handleEdit(product)} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:border-blue-100 rounded-xl transition-all shadow-sm">
+                                                    <Pencil className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => { setItemToDelete(product); setIsDeleteModalOpen(true); }} className="p-3 bg-white border border-slate-100 text-slate-400 hover:text-rose-600 hover:border-rose-100 rounded-xl transition-all shadow-sm">
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
+                    
+                    <div className="p-8 border-t border-slate-50 bg-slate-50/30">
+                        <Pagination 
+                            currentPage={page} 
+                            totalPages={Math.ceil(total / pageSize)} 
+                            onPageChange={(p) => fetchProducts(p)} 
+                        />
+                    </div>
+                </div>
 
-                    <div className="mt-8 flex justify-end">
-                        <button
-                            onClick={() => setIsVariantsViewModalOpen(false)}
-                            className="bg-slate-900 text-white px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:-translate-y-0.5 transition-all active:scale-95"
-                        >
-                            CLOSE VIEWER
+                {/* Inventory Insight */}
+                <div className="bg-slate-900 rounded-[2.5rem] p-8 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-110 transition-transform duration-1000">
+                        <Sparkles className="w-64 h-64 text-white" />
+                    </div>
+                    <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
+                        <div>
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2 bg-orange-500/20 rounded-xl">
+                                    <Activity className="w-5 h-5 text-orange-400" />
+                                </div>
+                                <h4 className="text-lg font-black text-white uppercase tracking-tight">Inventory Intelligence</h4>
+                            </div>
+                            <p className="text-sm font-medium text-slate-400 max-w-xl leading-relaxed">
+                                Entity node precision ensures supply-chain integrity. Real-time stock telemetry and taxonomy binding drive conversion metrics across all discovery paths.
+                            </p>
+                        </div>
+                        <button className="px-8 py-4 bg-white text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-3">
+                            Audit Performance Matrix <ArrowRightCircle className="w-4 h-4" />
                         </button>
                     </div>
                 </div>
-            </Modal>
+            </div>
 
+            {/* Inventory Orchestration Modal */}
+            {isProductModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-5xl overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg">
+                                    <Box className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Inventory Orchestration</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Entity Node Modulation Protocol</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setIsProductModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><X className="w-6 h-6" /></button>
+                        </div>
+
+                        <div className="flex h-[600px]">
+                            {/* Sidebar Tabs */}
+                            <div className="w-64 border-r border-slate-100 bg-slate-50/30 p-6 space-y-2">
+                                {[
+                                    { id: 'general', label: 'General Node', icon: Tag },
+                                    { id: 'pricing', label: 'Pricing & Flow', icon: IndianRupee },
+                                    { id: 'taxonomy', label: 'Taxonomy Matrix', icon: GitBranch },
+                                    { id: 'operations', label: 'Operations', icon: Activity },
+                                    { id: 'assets', label: 'Asset Gallery', icon: ImageIcon },
+                                    { id: 'variants', label: 'Entity Variants', icon: Boxes },
+                                ].map((tab) => (
+                                    <button 
+                                        key={tab.id} onClick={() => setModalTab(tab.id)}
+                                        className={cn(
+                                            "w-full flex items-center gap-3 px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all text-left",
+                                            modalTab === tab.id ? "bg-slate-900 text-white shadow-lg" : "text-slate-500 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <tab.icon className="w-4 h-4 shrink-0" /> {tab.label}
+                                    </button>
+                                ))}
+                                
+                                {/* Live Preview Card */}
+                                <div className="mt-auto p-4 bg-white rounded-3xl border border-slate-100 shadow-sm">
+                                    <div className="aspect-square bg-slate-50 rounded-2xl mb-3 flex items-center justify-center overflow-hidden">
+                                        {formData.mainImage ? <img src={typeof formData.mainImage === 'string' ? formData.mainImage : URL.createObjectURL(formData.mainImage)} className="w-full h-full object-cover p-2" /> : <Package className="w-8 h-8 text-slate-200" />}
+                                    </div>
+                                    <p className="text-[10px] font-black text-slate-900 uppercase tracking-tight truncate leading-tight">{formData.name || 'Entity Name'}</p>
+                                    <p className="text-[9px] font-black text-blue-600 mt-1">₹{formData.salePrice || formData.price || '0.00'}</p>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 p-10 overflow-y-auto space-y-8 scrollbar-premium">
+                                {modalTab === 'general' && (
+                                    <div className="space-y-8">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Entity Name</label>
+                                            <input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="E.g. Premium Avocado" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none uppercase tracking-tight" />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Slug Identifier</label>
+                                                <input type="text" value={formData.slug} onChange={(e) => setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-500 outline-none" />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">SKU Protocol</label>
+                                                <input type="text" value={formData.sku} onChange={(e) => setFormData({ ...formData, sku: e.target.value.toUpperCase() })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-mono font-black text-blue-600 outline-none" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Entity Narrative</label>
+                                            <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Narrative for discovery context..." className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-medium text-slate-600 outline-none min-h-[150px] resize-none leading-relaxed" />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'pricing' && (
+                                    <div className="space-y-8">
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Base Price (₹)</label>
+                                                <input type="number" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-lg font-black text-slate-900 outline-none" />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Sale Price (₹)</label>
+                                                <input type="number" value={formData.salePrice} onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-lg font-black text-emerald-600 outline-none" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Unit Modulation</label>
+                                                <select value={formData.unit} onChange={(e) => setFormData({ ...formData, unit: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                    <option value="packet">PACKET</option><option value="kg">KILOGRAM</option><option value="gram">GRAM</option><option value="liter">LITER</option><option value="piece">PIECE</option>
+                                                </select>
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Entity Weight</label>
+                                                <input type="text" value={formData.weight} onChange={(e) => setFormData({ ...formData, weight: e.target.value })} placeholder="E.g. 500g" className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Brand Identity</label>
+                                            <input type="text" value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 outline-none" />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'taxonomy' && (
+                                    <div className="space-y-8">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><Layers className="w-3 h-3" /> Header Node</label>
+                                            <select value={formData.header} onChange={(e) => setFormData({ ...formData, header: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                <option value="">SELECT HEADER</option>
+                                                {categories.filter(c => c.type === 'header').map(c => <option key={c._id} value={c._id}>{c.name.toUpperCase()}</option>)}
+                                            </select>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><GitBranch className="w-3 h-3" /> Taxonomy Category</label>
+                                            <select value={formData.categoryId} onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                <option value="">SELECT CATEGORY</option>
+                                                {categories.find(c => c._id === formData.header)?.children?.filter(c => c.type === 'category').map(c => <option key={c._id} value={c._id}>{c.name.toUpperCase()}</option>)}
+                                            </select>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><ListTree className="w-3 h-3" /> Sub-Taxonomy Node</label>
+                                            <select value={formData.subcategoryId} onChange={(e) => setFormData({ ...formData, subcategoryId: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                <option value="">SELECT SUBCATEGORY</option>
+                                                {categories.find(c => c._id === formData.header)?.children?.find(c => c._id === formData.categoryId)?.children?.map(c => <option key={c._id} value={c._id}>{c.name.toUpperCase()}</option>)}
+                                            </select>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'operations' && (
+                                    <div className="space-y-8">
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stock Telemetry</label>
+                                                <input type="number" value={formData.stock} onChange={(e) => setFormData({ ...formData, stock: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-lg font-black text-slate-900 outline-none" />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Low Stock Threshold</label>
+                                                <input type="number" value={formData.lowStockAlert} onChange={(e) => setFormData({ ...formData, lowStockAlert: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-lg font-black text-rose-500 outline-none" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Operational State</label>
+                                                <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest outline-none">
+                                                    <option value="active">ACTIVE</option><option value="draft">DRAFT</option><option value="out_of_stock">OUT OF STOCK</option>
+                                                </select>
+                                            </div>
+                                            <div className="space-y-4">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Featured Protocol</label>
+                                                <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                                    <input type="checkbox" checked={formData.isFeatured} onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })} className="w-5 h-5 rounded-lg border-slate-300 text-blue-600 focus:ring-blue-500" />
+                                                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Global Spotlight</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'assets' && (
+                                    <div className="space-y-10">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><ImageIcon className="w-3 h-3" /> Primary Asset</label>
+                                            <div className="w-48 aspect-square bg-slate-50 rounded-[2.5rem] border-2 border-dashed border-slate-200 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all group overflow-hidden relative">
+                                                {formData.mainImage ? (
+                                                    <img src={typeof formData.mainImage === 'string' ? formData.mainImage : URL.createObjectURL(formData.mainImage)} className="w-full h-full object-cover p-4" />
+                                                ) : (
+                                                    <>
+                                                        <Upload className="w-8 h-8 text-slate-300 group-hover:text-blue-500" />
+                                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Upload Asset</span>
+                                                    </>
+                                                )}
+                                                <input type="file" onChange={(e) => setFormData({ ...formData, mainImage: e.target.files[0] })} className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2"><LayoutGrid className="w-3 h-3" /> Gallery Matrix</label>
+                                            <div className="grid grid-cols-4 gap-4">
+                                                {formData.galleryImages.map((img, i) => (
+                                                    <div key={i} className="aspect-square bg-slate-50 rounded-2xl border border-slate-100 relative group overflow-hidden">
+                                                        <img src={typeof img === 'string' ? img : URL.createObjectURL(img)} className="w-full h-full object-cover p-2" />
+                                                        <button onClick={() => setFormData({ ...formData, galleryImages: formData.galleryImages.filter((_, idx) => idx !== i) })} className="absolute top-2 right-2 p-1.5 bg-white rounded-lg shadow-sm text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-3 h-3" /></button>
+                                                    </div>
+                                                ))}
+                                                <div className="aspect-square bg-slate-50 rounded-2xl border-2 border-dashed border-slate-100 flex items-center justify-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all relative">
+                                                    <Plus className="w-6 h-6 text-slate-300" />
+                                                    <input type="file" multiple onChange={(e) => setFormData({ ...formData, galleryImages: [...formData.galleryImages, ...Array.from(e.target.files)] })} className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {modalTab === 'variants' && (
+                                    <div className="space-y-8">
+                                        <div className="flex items-center justify-between">
+                                            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Entity Variant Matrix</h4>
+                                            <button onClick={() => setFormData({ ...formData, variants: [...formData.variants, { id: Date.now(), name: '', price: '', salePrice: '', stock: '', sku: '' }] })} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center gap-2 shadow-lg shadow-slate-100">
+                                                <Plus className="w-3.5 h-3.5 text-orange-400" /> New Variant
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {formData.variants.map((v, i) => (
+                                                <div key={v.id} className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 space-y-6 relative group">
+                                                    <div className="grid grid-cols-2 gap-6">
+                                                        <input type="text" value={v.name} onChange={(e) => { const vs = [...formData.variants]; vs[i].name = e.target.value; setFormData({ ...formData, variants: vs }); }} placeholder="Variant Identity (e.g. 1kg)" className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-black uppercase tracking-tight outline-none" />
+                                                        <input type="text" value={v.sku} onChange={(e) => { const vs = [...formData.variants]; vs[i].sku = e.target.value.toUpperCase(); setFormData({ ...formData, variants: vs }); }} placeholder="SKU Protocol" className="p-3 bg-white border border-slate-100 rounded-xl text-xs font-mono font-black text-blue-600 outline-none" />
+                                                    </div>
+                                                    <div className="grid grid-cols-3 gap-6">
+                                                        <div className="space-y-2">
+                                                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Price (₹)</span>
+                                                            <input type="number" value={v.price} onChange={(e) => { const vs = [...formData.variants]; vs[i].price = e.target.value; setFormData({ ...formData, variants: vs }); }} className="w-full p-3 bg-white border border-slate-100 rounded-xl text-sm font-black outline-none" />
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Sale (₹)</span>
+                                                            <input type="number" value={v.salePrice} onChange={(e) => { const vs = [...formData.variants]; vs[i].salePrice = e.target.value; setFormData({ ...formData, variants: vs }); }} className="w-full p-3 bg-white border border-slate-100 rounded-xl text-sm font-black text-emerald-600 outline-none" />
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Stock</span>
+                                                            <input type="number" value={v.stock} onChange={(e) => { const vs = [...formData.variants]; vs[i].stock = e.target.value; setFormData({ ...formData, variants: vs }); }} className="w-full p-3 bg-white border border-slate-100 rounded-xl text-sm font-black outline-none" />
+                                                        </div>
+                                                    </div>
+                                                    {formData.variants.length > 1 && (
+                                                        <button onClick={() => setFormData({ ...formData, variants: formData.variants.filter((_, idx) => idx !== i) })} className="absolute -top-2 -right-2 p-2 bg-white border border-slate-100 text-rose-500 rounded-xl shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-4 h-4" /></button>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
+                            <button onClick={() => setIsProductModalOpen(false)} className="flex-1 py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button 
+                                onClick={handleSave} disabled={isSaving}
+                                className="flex-[2] py-4 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-slate-200 hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-3"
+                            >
+                                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-400" />} Commit Node
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Variants View Modal */}
+            {isVariantsViewModalOpen && viewingVariants && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg">
+                                    <Boxes className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">{viewingVariants.name}</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Variant Matrix Visualization</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setIsVariantsViewModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><X className="w-6 h-6" /></button>
+                        </div>
+                        <div className="p-10 space-y-6">
+                            {(viewingVariants.variants || []).map((v, i) => (
+                                <div key={i} className="flex items-center justify-between p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center">
+                                            <span className="text-[10px] font-black text-slate-400">V{i+1}</span>
+                                        </div>
+                                        <div>
+                                            <p className="text-[11px] font-black text-slate-900 uppercase tracking-tight">{v.name || 'Default'}</p>
+                                            <p className="text-[9px] font-mono font-black text-blue-600 mt-0.5">{v.sku || 'NO-SKU'}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-8">
+                                        <div className="text-right">
+                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Price</p>
+                                            <p className="text-sm font-black text-slate-900">₹{v.salePrice || v.price}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Stock</p>
+                                            <p className="text-sm font-black text-slate-900">{v.stock || 0}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-8 bg-slate-50 border-t border-slate-100">
+                            <button onClick={() => setIsVariantsViewModalOpen(false)} className="w-full py-4 bg-white border border-slate-200 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Close Matrix</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {isDeleteModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="p-10 flex flex-col items-center text-center bg-slate-50/50 border-b border-slate-100">
+                            <div className="w-20 h-20 rounded-[2rem] bg-rose-500 shadow-xl shadow-rose-100 text-white flex items-center justify-center mb-6">
+                                <AlertTriangle className="w-10 h-10" />
+                            </div>
+                            <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Prune Entity Node</h3>
+                            <p className="text-sm font-medium text-slate-600 mt-6 leading-relaxed px-4">
+                                You are about to permanently remove the entity node <span className="font-black text-slate-900 uppercase">{itemToDelete?.name}</span> from the inventory matrix. This manifest update is irreversible.
+                            </p>
+                        </div>
+                        <div className="p-8 flex gap-4 bg-white">
+                            <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-4 bg-slate-50 text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all">Abort</button>
+                            <button onClick={confirmDelete} className="flex-[2] py-4 bg-rose-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-rose-100 hover:bg-rose-700 transition-all active:scale-95">
+                                Delete Node
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
